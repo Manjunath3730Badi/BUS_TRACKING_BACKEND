@@ -1,0 +1,182 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About - Bus Tracking App</title>
+
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: 40px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            text-align: center;
+        }
+
+        .header i {
+            font-size: 80px;
+            color: #1976d2;
+        }
+
+        .app-name {
+            font-size: 32px;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+        .version {
+            color: #666;
+            margin-top: 8px;
+        }
+
+        .section {
+            margin-top: 30px;
+        }
+
+        .section-title {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        .copyright {
+            font-size: 16px;
+            margin-top: 30px;
+        }
+
+        .policy-link {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 15px;
+            margin-top: 10px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            text-decoration: none;
+            color: #333;
+            transition: 0.3s;
+        }
+
+        .policy-link:hover {
+            background: #f0f4ff;
+            border-color: #1976d2;
+        }
+
+        .policy-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .policy-left i {
+            color: #1976d2;
+        }
+
+        .contact {
+            font-size: 16px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 20px;
+                padding: 20px;
+            }
+
+            .app-name {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+{% csrf_token %}
+
+<div class="container">
+
+    <div class="header">
+        <i class="fas fa-bus"></i>
+
+        <div class="app-name">
+            Bus Tracking App
+        </div>
+
+        <div class="version">
+            Version 1.0.0
+        </div>
+    </div>
+
+    <div class="copyright">
+        <p>© 2026 Manjunath. All rights reserved.</p>
+
+        <p>
+            Unauthorized copying, modification,
+            redistribution, or reverse engineering
+            of this application is prohibited.
+        </p>
+    </div>
+
+    <div class="section">
+        <div class="section-title">
+            Privacy Policy
+        </div>
+
+        <a href="{% url 'privacy_policy' %}" class="policy-link">
+            <div class="policy-left">
+                <i class="fas fa-shield-alt"></i>
+                <span>Privacy Policy</span>
+            </div>
+
+            <i class="fas fa-up-right-from-square"></i>
+        </a>
+    </div>
+
+    <div class="section">
+        <div class="section-title">
+            Terms of Service
+        </div>
+
+        <a href="{% url 'terms' %}" class="policy-link">
+            <div class="policy-left">
+                <i class="fas fa-file-contract"></i>
+                <span>Terms of Service</span>
+            </div>
+
+            <i class="fas fa-up-right-from-square"></i>
+        </a>
+    </div>
+
+    <div class="section">
+        <div class="section-title">
+            Contact
+        </div>
+
+        <div class="contact">
+            Email: your-email@example.com
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>
+

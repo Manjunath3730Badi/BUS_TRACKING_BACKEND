@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Bus - Transport System</title>
+    <style>
+    :root {
+        --primary-color: #4a90e2;
+        --secondary-color: #357abd;
+        /* New Gradient Colors */
+        --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --card-bg: rgba(255, 255, 255, 0.95);
+        --text-color: #333;
+    }
+
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        /* Applied the attractive gradient background */
+        background: var(--bg-gradient);
+        background-attachment: fixed;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 150vh;
+        margin: 0;
+    }
+
+    .container {
+        background-color: var(--card-bg);
+        padding: 2.5rem;
+        border-radius: 16px;
+        /* Softer, larger shadow for depth */
+        box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+        width: 100%;
+        max-width: 400px;
+        backdrop-filter: blur(10px); /* Subtle glass effect */
+    }
+
+    h2 {
+        text-align: center;
+        color: #4a4a4a;
+        margin-bottom: 2rem;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+    }
+
+    .form-group {
+        margin-bottom: 1.2rem;
+    }
+
+    label {
+        display: block;
+        margin-bottom: 0.6rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #555;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    input {
+        width: 100%;
+        padding: 12px 15px;
+        border: 2px solid #e1e1e1;
+        border-radius: 8px;
+        box-sizing: border-box;
+        transition: all 0.3s ease;
+        background: #fdfdfd;
+    }
+
+    input:focus {
+        outline: none;
+        border-color: var(--primary-color);
+        box-shadow: 0 0 8px rgba(74, 144, 226, 0.2);
+        background: #fff;
+    }
+
+    .btn-add {
+        width: 100%;
+        background: var(--primary-color);
+        color: white;
+        padding: 14px;
+        border: none;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-top: 1.5rem;
+        box-shadow: 0 4px 15px rgba(74, 144, 226, 0.3);
+    }
+
+    .btn-add:hover {
+        background: var(--secondary-color);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(74, 144, 226, 0.4);
+    }
+
+    .btn-add:active {
+        transform: translateY(0);
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    {% if messages %}
+    {% for message in messages %}
+        <p style="color: green; text-align:center;">
+            {{ message }}
+        </p>
+    {% endfor %}
+{% endif %}
+    <h2>Add Bus Details</h2>
+    <form action="" method="POST">
+        {% csrf_token %}
+
+
+        <div class="form-group">
+            <label for="depo">depo</label>
+            <input type="text" id="depo" name="depo" placeholder="e.g. gadag" required>
+        </div>
+
+
+        <div class="form-group">
+            <label for="bus_id">Bus ID</label>
+            <input type="text" id="bus_id" name="bus_id" placeholder="e.g. KA-01-1234" required>
+        </div>
+
+        <div class="form-group">
+            <label for="starting_from">Starting From</label>
+            <input type="text" id="starting_from" name="starting_from" placeholder="Source City" required>
+        </div>
+
+        <div class="form-group">
+            <label for="stop_to">Stop To</label>
+            <input type="text" id="stop_to" name="stop_to" placeholder="Destination City" required>
+        </div>
+
+        <div class="form-group">
+            <label for="via_to">Via To</label>
+            <input type="text" id="via_to" name="via_to" placeholder="Connecting Cities" required>
+        </div>
+
+        <div class="form-group">
+            <label for="depature_time"> depature_time</label>
+            <input type="time" id="depature_time" name="depature_time" placeholder="09:30" required>
+        </div>
+        {% csrf_token %}
+        <button type="submit" class="btn-add">Add Bus</button>
+    </form>
+</div>
+
+</body>
+</html>

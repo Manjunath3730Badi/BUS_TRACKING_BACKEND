@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Search Bus</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        .success-message {
+                            background: #d4edda;
+                            color: #155724;
+                            padding: 12px;
+                            border-radius: 8px;
+                            margin-bottom: 15px;
+                            text-align: center;
+                            font-weight: bold;
+                            }
+
+        body {
+            background: linear-gradient(to right, #1e3c72, #2a5298);
+            height: 130vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: white;
+            width: 450px;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        h2 {
+            color: #1e3c72;
+            margin-bottom: 20px;
+        }
+
+        input {
+            width: 80%;
+            padding: 12px;
+            border: 2px solid #2a5298;
+            border-radius: 8px;
+            outline: none;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+
+        button {
+            background: #2a5298;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #1e3c72;
+        }
+
+        .bus-info {
+            margin-top: 25px;
+            background: #f4f7fb;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: left;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .bus-info h3 {
+            text-align: center;
+            color: #2a5298;
+            margin-bottom: 15px;
+        }
+
+        .bus-info p {
+            margin: 8px 0;
+            font-size: 16px;
+            color: #333;
+        }
+
+        .label {
+            font-weight: bold;
+            color: #1e3c72;
+        }
+    </style>
+</head>
+<body>
+
+
+
+
+    {% if messages %}
+        {% for message in messages %}
+            <p class="success-message">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <form method="POST">
+        {% csrf_token %}
+        ...
+    </form>
+
+
+
+
+<div class="container">
+    <h2>Search Bus</h2>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <input type="text" name="bus_id" placeholder="Enter Bus ID">
+        <br>
+        <button type="submit">Search</button>
+    </form>
+
+    {% if add_bus %}
+        {% for bus in add_bus %}
+        <div class="bus-info">
+            <h3>Bus Information</h3>
+
+            <p><span class="label" >Bus ID:</span> {{ bus.bus_id }}</p>
+            <p><span class="label" >Starting From:</span> {{ bus.starting_from }}</p>
+            <p><span class="label">Via:</span> {{ bus.via_to }}</p>
+            <p><span class="label">Destination:</span> {{ bus.stop_to }}</p>
+            <p><span class="label">Departure Time:</span> {{ bus.depature_time }}</p>
+
+
+                     <a href="{% url 'delete_bus' bus.id %}">
+
+                         {% csrf_token %}
+                         <button type="button">Delete</button>
+                     </a>
+
+
+                      <a href="{% url 'update_bus' bus.id %}">
+
+                          {% csrf_token %}
+                          <button type="button">Update</button>
+                      </a>
+
+
+        </div>
+     {% endfor %}
+
+    {% else %}
+        <p>No bus found</p>
+    {% endif %}
+</div>
+</body>
+</html>

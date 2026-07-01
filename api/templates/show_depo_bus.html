@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Depo Wise Buses</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(to right, #dbeafe, #eff6ff);
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            width: 85%;
+            margin: 40px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0px 8px 20px rgba(0,0,0,0.15);
+        }
+
+        h2 {
+            text-align: center;
+            color: #1e3a8a;
+            margin-bottom: 25px;
+        }
+
+        form {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        input[type="text"] {
+            width: 280px;
+            padding: 12px;
+            border: 2px solid #93c5fd;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #2563eb;
+        }
+
+        button {
+            padding: 12px 22px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th {
+            background: #2563eb;
+            color: white;
+            padding: 14px;
+        }
+
+        td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #ddd;
+        }
+
+        tr:hover {
+            background-color: #f1f5f9;
+        }
+
+        .no-data {
+            text-align: center;
+            color: red;
+            font-size: 18px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🚌 Search Buses Depot Wise</h2>
+
+    <form method="POST">
+        {% csrf_token %}
+        <input type="text" name="depo" placeholder="Enter Depo Name">
+        <button type="submit">Search</button>
+    </form>
+
+    {% if buses %}
+    <table>
+        <tr>
+            <th>Bus ID</th>
+            <th>Starting From</th>
+            <th>Stop To</th>
+            <th>Via</th>
+            <th>Departure Time</th>
+        </tr>
+
+        {% for bus in buses %}
+        <tr>
+            <td>{{ bus.bus_id }}</td>
+            <td>{{ bus.starting_from }}</td>
+            <td>{{ bus.stop_to }}</td>
+            <td>{{ bus.via_to }}</td>
+            <td>{{ bus.depature_time }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+
+
+   {% else %}
+    <p class="no-data">you can view only your depot buses 🚫</p>
+    {% endif %}
+
+</div>
+</body>
+</html>

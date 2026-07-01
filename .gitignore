@@ -1,0 +1,33 @@
+.env
+api_key.env
+.venv
+db.sqlite3
+staticfiles
+static
+.idea
+
+# Python Cache
+__pycache__/
+*.py[cod]
+.vscode/
+*.log
+requirementS
+.idea/
+
+
+
+# Virtual Environment
+.venv/
+venv/
+env/
+
+
+# Media
+media/
+
+# Static collected
+staticfiles/
+
+# OS
+.DS_Store
+Thumbs.db

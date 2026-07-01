@@ -1,0 +1,60 @@
+{% load static %}
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+    <title>bus tracking home </title>
+    <link rel="stylesheet" href="http://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+{% csrf_token %}
+<div class="background-overlay">
+    <footer class="footer">
+    <a href="{% url 'about' %}" class="copyright-link">
+        © 2026 Manjunath. All rights reserved.
+    </a>
+    </footer>
+    <header>
+        <h1> home page</h1>
+        <p class="subtitle">refined tracking solution</p>
+    </header>
+    <main class="container">
+        <div class="glass-card">
+            <h2>bus tracking</h2>
+            <div class="role-selection">
+
+
+                <div class="role-item">
+                    <i class="fas fa-steering-wheel"></i>
+                    <i class="fas fa-id-card"></i>
+                    <span>
+                        <a href="/driver_login/">driver</a>
+                    </span>
+                </div>
+
+                <div class="role-item">
+                    <i class="fas fa-steering-wheel"></i>
+                    <i class="fas fa-id-card"></i>
+                    <span>
+                        <a href="/depo_login/">Depo</a>
+                    </span>
+                </div>
+
+                <div class="role-item">
+                    <i class="fas fa-user-shield"></i>
+                    <span>
+                        <a href="/admin_login/">admin</a></span>
+                </div>
+            </div>
+            <p class="info-text">track live location and timing</p>
+            <a href="/track_location/">
+                <button class="btn-start" > start traking</button></a>
+        </div>
+    </main>
+</div>
+
+</body>
+</html>

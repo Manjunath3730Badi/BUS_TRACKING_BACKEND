@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Bus Location</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            /* Light, clean background with a subtle map pattern overlay */
+            background: linear-gradient(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.8)),
+                        url('https://api.mapbox.com/styles/v1/mapbox/light-v10/static/-122.4194,37.7749,12/800x600?access_token=YOUR_TOKEN'); /* Placeholder map texture */
+            background-size: cover;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .track-card {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            position: relative;
+        }
+
+        h2 {
+            color: #333;
+            margin-bottom: 25px;
+            font-weight: 600;
+        }
+
+        .input-box {
+            position: relative;
+            margin-bottom: 15px;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px 15px 15px 45px;
+            border: 2px solid #f0f0f0;
+            border-radius: 12px;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input:focus {
+            border-color: #4facfe;
+        }
+
+        /* Icon styling */
+        .icon {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #888;
+        }
+
+        /* The Swap Arrows from your sketch */
+        .swap-btn {
+            background: white;
+            border: 2px solid #f0f0f0;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: -10px auto;
+            z-index: 2;
+            position: relative;
+            cursor: pointer;
+            transition: 0.3s;
+            color: #4facfe;
+            font-weight: bold;
+        }
+
+        .swap-btn:hover {
+            background: #f8f8f8;
+            transform: rotate(180deg);
+        }
+
+        .track-btn {
+            width: 100%;
+            padding: 15px;
+            background: #333; /* Dark button for high contrast */
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: 0.3s;
+            letter-spacing: 1px;
+        }
+
+        .track-btn:hover {
+            background: #000;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="track-card">
+        <h2>Track Location</h2>
+
+        <form method="POST">
+
+            {% if error %}
+                 <p style="color:red;">{{ error }}</p>
+            {% endif %}
+
+            {% csrf_token %}
+
+            <div class="input-box">
+                <span class="icon">📍</span>
+                <input type="text" id="from" name="starting_from" placeholder="From Location" required>
+            </div>
+
+            <div class="swap-btn">↑↓</div>
+
+            <div class="input-box">
+                <span class="icon">🏁</span>
+                <input type="text" id="to" name="stop_to" placeholder="To Location" required>
+            </div>
+
+            <button type="submit" class="track-btn"> TRACK BUS  </button>
+        </form>
+    </div>
+
+</body>
+</html>

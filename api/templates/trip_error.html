@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+    <title>Trip Errors</title>
+
+    <style>
+
+        body{
+            font-family: Arial, sans-serif;
+            background:#f4f6f9;
+            padding:20px;
+        }
+
+        h2{
+            text-align:center;
+            margin-bottom:20px;
+        }
+
+        table{
+            width:100%;
+            border-collapse:collapse;
+            background:white;
+        }
+
+        th{
+            background:#007bff;
+            color:white;
+            padding:12px;
+        }
+
+        td{
+            padding:10px;
+            border:1px solid #ddd;
+        }
+
+        tr:nth-child(even){
+            background:#f9f9f9;
+        }
+
+        .remaining{
+            color:red;
+            font-weight:bold;
+        }
+
+    </style>
+
+</head>
+<body>
+{% csrf_token %}
+
+<h2>Trip Error Report</h2>
+
+<table>
+
+    <thead>
+
+        <tr>
+
+            <th>Date</th>
+
+            <th>Depo</th>
+
+            <th>Bus ID</th>
+
+            <th>Assigned Route</th>
+
+            <th>Completed Route</th>
+
+            <th>Remaining Route</th>
+
+        </tr>
+
+    </thead>
+
+    <tbody>
+
+    {% for item in data %}
+
+        <tr>
+
+            <td>{{ item.trip_date }}</td>
+
+            <td>{{ item.depo }}</td>
+
+            <td>{{ item.bus_id }}</td>
+
+            <td>{{ item.assigned_route }}</td>
+
+            <td>{{ item.completed_route }}</td>
+
+            <td class="remaining">
+
+                {{ item.remaining_route }}
+
+            </td>
+
+        </tr>
+
+    {% empty %}
+
+        <tr>
+
+            <td colspan="5"
+                style="text-align:center">
+
+                No Trip Errors Found
+
+            </td>
+
+        </tr>
+
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+</body>
+</html>

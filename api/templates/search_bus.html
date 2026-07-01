@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Bus</title>
+
+    <!-- GOOGLE MAPS -->
+    <script src="https://maps.googleapis.com/maps/api/js?key={{ google_map_api_key }}&libraries=geometry"></script>
+
+    <style>
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body{
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height:100vh;
+            padding:30px;
+            color:white;
+        }
+
+        .heading{
+            text-align:center;
+            margin-bottom:30px;
+        }
+
+        .heading h1{
+            font-size:40px;
+            margin-bottom:10px;
+        }
+
+        .bus-card{
+            background:white;
+            color:#333;
+            border-radius:20px;
+            padding:25px;
+            margin-bottom:30px;
+        }
+
+        .bus-details{
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:15px;
+            margin-bottom:20px;
+        }
+
+        .detail-box{
+            background:#f4f4f4;
+            padding:15px;
+            border-radius:12px;
+        }
+
+        .map{
+            height:400px;
+            width:100%;
+            border-radius:15px;
+            margin-top:15px;
+        }
+
+        .eta-box{
+            margin-top:15px;
+            background:#e8f5e9;
+            padding:15px;
+            border-radius:10px;
+            font-size:18px;
+            font-weight:bold;
+            color:green;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="heading">
+    <h1>🚌 Live Bus Tracking System</h1>
+    <p>Track your bus in real-time anywhere 🚍📍</p>
+</div>
+<form method="POST">
+    {% csrf_token %}
+
+{% for bus in result %}
+
+<div class="bus-card">
+    <h2 class="bus-title">✅ Bus Found</h2>
+
+    <div class="bus-details">
+
+        <div class="detail-box">
+            <strong>🚌 Bus ID :</strong>
+            {{ bus.bus_id }}
+        </div>
+
+        <div class="detail-box">
+            <strong>📍 Starting From :</strong>
+            {{ bus.starting_from }}
+        </div>
+
+        <div class="detail-box">
+            <strong>🏁 Stop To :</strong>
+            {{ bus.stop_to }}
+        </div>
+
+        <div class="detail-box">
+            <strong>🛣️ Via :</strong>
+            {{ bus.via_to }}
+        </div>
+
+        <div class="detail-box">
+            <strong>⏰ Departure Time :</strong>
+            {{ bus.depature_time }}
+        </div>
+
+    </div>
+
+    {% if bus.latitude and bus.longitude %}
+
+        <div id="map{{ forloop.counter }}" class="map"></div>
+
+        <div id="arrival_time{{ forloop.counter }}" class="eta-box">
+            Calculating ETA...
+        </div>
+
+        <script>
+
+
+    var latitude = parseFloat("{{ bus.latitude }}");
+    var longitude = parseFloat("{{ bus.longitude }}");
+
+    // Example destination
+    // Replace with your database stop_to coordinates
+    var destinationLat = 12.9716;
+    var destinationLng = 77.5946;
+
+    // Create map
+    var map = new google.maps.Map(
+        document.getElementById("map{{ forloop.counter }}"),
+        {
+            zoom: 13,
+            center: {
+                lat: latitude,
+                lng: longitude
+            }
+        }
+    );
+
+    // Bus marker
+    new google.maps.Marker({
+        position: {
+            lat: latitude,
+            lng: longitude
+        },
+        map: map,
+        title: "Live Bus"
+    });
+
+
+
+
+    var viaPoints = [];
+
+    {% if bus.via_to %}
+
+        var viaArray = "{{ bus.via_to }}".split(",");
+
+        viaArray.forEach(function(place){
+
+            viaPoints.push({
+                location: place.trim(),
+                stopover: true
+            });
+
+        });
+
+    {% endif %}
+
+
+if (status === "OK") {
+
+    directionsRenderer.setDirections(response);
+
+    var legs = response.routes[0].legs;
+
+    var totalDuration = 0;
+
+    // ADD THIS LOOP
+    for (var i = 0; i < legs.length; i++) {
+
+        if (legs[i].duration) {
+
+            totalDuration += legs[i].duration.value;
+
+        }
+
+    }
+
+    var minutes = Math.round(totalDuration / 60);
+
+    var etaBox = document.getElementById(
+        "arrival_time{{ forloop.counter }}"
+    );
+
+    if (etaBox) {
+
+        etaBox.innerHTML =
+            "🚌 Bus will arrive in " +
+            minutes +
+            " minutes";
+
+    } else {
+
+        console.log("ETA div not found");
+
+    }
+
+} else {
+
+    document.getElementById(
+        "arrival_time{{ forloop.counter }}"
+    ).innerHTML =
+        "Unable to calculate ETA";
+
+    console.log("Google Route Error:", status);
+
+}
+
+</script>
+            {% else %}
+
+                <div class="not-started">
+                    ❌ Bus has not started yet. Live location unavailable.
+                </div>
+
+            {% endif %}
+
+        </div>
+
+        {% endfor %}
+
+        {% if not result %}
+
+            <div class="no-bus">
+                ❌ No Bus Found
+            </div>
+
+        {% endif %}
+
+    </form>
+
+    <script>
+
+        setInterval(function () {
+            location.reload();
+        }, 200000);
+
+    </script>
+
+</body>
+</html>

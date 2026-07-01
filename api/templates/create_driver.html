@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Create Driver</title>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #11998e, #38ef7d);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: white;
+            width: 370px;
+            padding: 35px;
+            border-radius: 18px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        h2 {
+            color: #222;
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            text-align: left;
+            font-weight: bold;
+            margin-top: 12px;
+            color: #444;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 15px;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #11998e;
+            box-shadow: 0 0 6px rgba(17,153,142,0.4);
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 22px;
+            border: none;
+            border-radius: 8px;
+            background: #11998e;
+            color: white;
+            font-size: 17px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #0f8a7f;
+            transform: scale(1.03);
+        }
+
+        .error {
+            margin-top: 15px;
+            padding: 10px;
+            background: #ffe5e5;
+            color: red;
+            border-radius: 8px;
+        }
+
+        .success {
+            margin-top: 15px;
+            padding: 10px;
+            background: #e6ffed;
+            color: green;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Create Driver Login</h2>
+
+        <form method="POST">
+            {% csrf_token %}
+
+
+            <label>Depo Name</label>
+            <input type="text" name="depo_name" placeholder="Enter Depo Name" required>
+
+
+            <label>Bus ID</label>
+            <input type="text" name="bus_id" placeholder="Enter Bus ID" required>
+
+            <label>Password</label>
+            <input type="password" name="password" placeholder="Enter Password" required>
+
+            <button type="submit">Create Driver</button>
+        </form>
+
+        {% if error %}
+            <div class="error">{{ error }}</div>
+        {% endif %}
+
+        {% if success %}
+            <div class="success">{{ success }}</div>
+        {% endif %}
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Logout</title>
+
+    <style>
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body{
+            height:100vh;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+        }
+
+        .logout-container{
+            background:white;
+            padding:40px;
+            width:400px;
+            border-radius:20px;
+            text-align:center;
+            box-shadow:0 10px 30px rgba(0,0,0,0.3);
+            animation: fadeIn 0.8s ease;
+        }
+
+        .success-icon{
+            font-size:70px;
+            margin-bottom:15px;
+        }
+
+        h1{
+            color:#28a745;
+            margin-bottom:10px;
+        }
+
+        p{
+            color:#555;
+            font-size:18px;
+            margin-bottom:25px;
+        }
+
+        .logout-btn{
+            background:#ff4d4d;
+            color:white;
+            border:none;
+            padding:14px 35px;
+            font-size:18px;
+            border-radius:10px;
+            cursor:pointer;
+            transition:0.3s;
+            font-weight:bold;
+        }
+
+        .logout-btn:hover{
+            background:#e60000;
+            transform:scale(1.05);
+        }
+
+        .stay-text{
+            margin-top:20px;
+            color:#666;
+            font-size:15px;
+        }
+
+        @keyframes fadeIn{
+            from{
+                opacity:0;
+                transform:translateY(30px);
+            }
+            to{
+                opacity:1;
+                transform:translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="logout-container">
+
+        <div class="success-icon">✅</div>
+
+        <h1>Location Updated Successfully</h1>
+
+        <p>
+            📍 Your live location has been updated successfully.
+            <br><br>
+            🚍 Do you want to logout now?
+        </p>
+
+        <form action="{% url 'driver_logout' %}" method="post">
+            {% csrf_token %}
+            <button type="submit" class="logout-btn">
+                🚪 Logout
+            </button>
+        </form>
+
+        <div class="stay-text">
+            Thank you for using Bus Tracking System ❤️
+        </div>
+
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Update Bus</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+
+
+        body {
+            background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: white;
+            width: 500px;
+            padding: 35px;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+
+        h2 {
+            text-align: center;
+            color: #2c5364;
+            margin-bottom: 25px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 6px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #2c5364;
+            border-radius: 8px;
+            outline: none;
+            font-size: 15px;
+        }
+
+        input:focus {
+            border-color: #0f2027;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #2c5364;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #0f2027;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+
+    <h2>Update Bus</h2>
+
+    <form method="POST">
+
+
+        {% csrf_token %}
+
+        <div class="form-group">
+            <label>Bus ID</label>
+            <input type="text" name="bus_id" value="{{ add_bus.bus_id }}">
+        </div>
+
+        <div class="form-group">
+            <label>Starting From</label>
+            <input type="text" name="starting_from" value="{{ add_bus.starting_from }}">
+        </div>
+
+        <div class="form-group">
+            <label>Stop To</label>
+            <input type="text" name="stop_to" value="{{ add_bus.stop_to }}">
+        </div>
+
+        <div class="form-group">
+            <label>Via</label>
+            <input type="text" name="via_to" value="{{ add_bus.via_to }}">
+        </div>
+
+        <div class="form-group">
+            <label>Departure Time</label>
+            <input type="time" name="depature_time" value="{{ add_bus.depature_time }}">
+        </div>
+
+        <button type="submit">Update Bus</button>
+    </form>
+</div>
+
+</body>
+</html>

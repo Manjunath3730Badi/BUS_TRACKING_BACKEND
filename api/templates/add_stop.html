@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Bus Stop</title>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 420px;
+            background: #ffffff;
+            padding: 35px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        h2 {
+            text-align: center;
+            color: #1e3c72;
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+            color: #444;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cccccc;
+            border-radius: 8px;
+            font-size: 15px;
+            box-sizing: border-box;
+            margin-bottom: 18px;
+            transition: 0.3s;
+        }
+
+        input:focus {
+            border-color: #2a5298;
+            outline: none;
+            box-shadow: 0 0 8px rgba(42, 82, 152, 0.3);
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            background: #1e3c72;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #2a5298;
+            transform: translateY(-2px);
+        }
+
+        .icon {
+            text-align: center;
+            font-size: 45px;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                width: 90%;
+                padding: 25px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="icon">🚌</div>
+
+        <h2>Add Bus Stop</h2>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <label>Stop Name</label>
+            <input type="text" name="stop_name" placeholder="Enter stop name" required>
+
+            <label>Bus ID</label>
+            <input type="text" name="bus_id" placeholder="Enter bus ID" required>
+
+            <label>Sequence Number</label>
+            <input type="number" name="sequence_no" placeholder="Enter sequence number" required>
+
+            <label>Latitude</label>
+            <input type="number" step="any" name="latitude" placeholder="Enter latitude" required>
+
+            <label>Longitude</label>
+            <input type="number" step="any" name="longitude" placeholder="Enter longitude" required>
+
+            {% csrf_token %}
+            <button type="submit">
+                Save Bus Stop
+            </button>
+
+        </form>
+
+    </div>
+
+</body>
+</html>
