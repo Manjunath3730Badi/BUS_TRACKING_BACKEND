@@ -66,6 +66,7 @@ FEATURES = {
     'update_location': env_bool('update_location'),
     'driver_logout': env_bool('driver_logout'),
     'search_bus': env_bool('search_bus'),
+    'admin_login': env_bool('admin_login'),
 }
 
 
@@ -257,3 +258,9 @@ CHANNEL_LAYERS = {
      #   },
     #},
 #}
+
+
+
+
+
+SESSION_COOKIE_SAMESITE = 'Lax'

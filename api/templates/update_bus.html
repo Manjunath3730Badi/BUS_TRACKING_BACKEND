@@ -76,7 +76,66 @@
         button:hover {
             background: #0f2027;
         }
-    </style>
+
+        <style>
+
+
+.city-results {
+    border: 1px solid #ccc;
+    background: black;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.city-option {
+    padding: 2px;
+    cursor: pointer;
+}
+
+.city-option:hover {
+    background: #eee;
+}
+.selected-cities {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 5px;
+}
+
+.selected-city {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+
+    padding: 5px 8px;
+    background: #e5e5e5;
+    border-radius: 4px;
+
+    font-size: 15px;
+    width: auto;
+}
+
+.selected-city button {
+    border: none;
+    background: transparent;
+    color: red;
+
+    font-size: 18px;
+    font-weight: bold;
+
+    padding: 0;
+    margin: 0;
+
+    width: auto;
+    height: auto;
+
+    cursor: pointer;
+}
+
+.selected-city button:hover {
+    color: darkred;
+}
+</style>
 </head>
 <body>
 
@@ -92,32 +151,270 @@
 
         <div class="form-group">
             <label>Bus ID</label>
-            <input type="text" name="bus_id" value="{{ add_bus.bus_id }}">
+            <input type="text" name="bus_id" value="{{ add_bus.bus_id }}" required>
         </div>
 
         <div class="form-group">
-            <label>Starting From</label>
-            <input type="text" name="starting_from" value="{{ add_bus.starting_from }}">
-        </div>
 
-        <div class="form-group">
-            <label>Stop To</label>
-            <input type="text" name="stop_to" value="{{ add_bus.stop_to }}">
-        </div>
+    <label>Starting From</label>
+
+<input
+    type="text"
+    name="starting_from"
+    id="starting_from_text"
+    value="{{ add_bus.starting_from }}"
+    list="city_list"
+    autocomplete="off"
+    required
+>
+</div>
+
+
+<div class="form-group">
+    <label>Stop To</label>
+
+   <input
+    type="text"
+    name="stop_to"
+    id="stop_to_text"
+    value="{{ add_bus.stop_to }}"
+    list="city_list"
+    autocomplete="off"
+    required
+>
+</div>
+
+
+<datalist id="city_list">
+    {% for city in cities %}
+        <option value="{{ city.name }}" data-id="{{ city.id }}">
+        </option>
+    {% endfor %}
+</datalist>
 
         <div class="form-group">
             <label>Via</label>
-            <input type="text" name="via_to" value="{{ add_bus.via_to }}">
+
+     <input
+        type="text"
+        id="via_search"
+        placeholder="Type city name"
+        autocomplete="off"
+
+     >
+
+    <div
+        id="via_results"
+        class="city-results">
+    </div>
+
+    <!-- Selected cities -->
+    <div id="selected_via_cities"></div>
+
+    <!-- Hidden inputs are created here -->
+    <div id="via_hidden_inputs"></div>
         </div>
 
         <div class="form-group">
             <label>Departure Time</label>
-            <input type="time" name="depature_time" value="{{ add_bus.depature_time }}">
+            <input type="time" name="depature_time" value="{{ add_bus.depature_time }}" required>
         </div>
 
         <button type="submit">Update Bus</button>
     </form>
 </div>
+<script>
 
+const cities = [
+    {% for city in cities %}
+    {
+        id: "{{ city.id }}",
+        name: "{{ city.name|escapejs }}"
+    },
+    {% endfor %}
+];
+
+
+const viaSearch = document.getElementById("via_search");
+const viaResults = document.getElementById("via_results");
+const selectedViaCities = document.getElementById("selected_via_cities");
+const viaHiddenInputs = document.getElementById("via_hidden_inputs");
+
+
+// ======================================
+// EXISTING VIA CITIES
+// ======================================
+
+let selectedCities = [
+
+    {% for city in add_bus.via_to.all %}
+
+    {
+        id: "{{ city.id }}",
+        name: "{{ city.name|escapejs }}"
+    },
+
+    {% endfor %}
+
+];
+
+
+// ======================================
+// SEARCH
+// ======================================
+
+viaSearch.addEventListener("input", function () {
+
+    const searchText = this.value.toLowerCase().trim();
+
+    viaResults.innerHTML = "";
+
+    if (searchText === "") {
+        return;
+    }
+
+
+    // Cities starting with typed letters
+
+    const results = cities.filter(city => {
+
+        return city.name
+            .toLowerCase()
+            .startsWith(searchText);
+
+    });
+
+
+    // Don't show already selected cities
+
+    const filteredResults = results.filter(city => {
+
+        return !selectedCities.some(
+            selected => selected.id === city.id
+        );
+
+    });
+
+
+    filteredResults.forEach(city => {
+
+        const result = document.createElement("div");
+
+        result.className = "city-option";
+
+        result.textContent = city.name;
+
+
+        result.addEventListener("click", function () {
+
+            // Add city
+
+            selectedCities.push({
+
+                id: city.id,
+
+                name: city.name
+
+            });
+
+
+            // Clear search
+
+            viaSearch.value = "";
+
+            viaResults.innerHTML = "";
+
+
+            // Refresh selected cities
+
+            displaySelectedCities();
+
+        });
+
+
+        viaResults.appendChild(result);
+
+    });
+
+});
+
+
+// ======================================
+// DISPLAY SELECTED CITIES
+// ======================================
+
+function displaySelectedCities() {
+
+    selectedViaCities.innerHTML = "";
+
+    viaHiddenInputs.innerHTML = "";
+
+
+    selectedCities.forEach((city, index) => {
+
+
+        // ------------------------------
+        // Display selected city
+        // ------------------------------
+
+        const cityTag = document.createElement("span");
+
+        cityTag.className = "selected-city";
+
+
+        cityTag.innerHTML = `
+            ${city.name}
+
+            <button
+                type="button"
+                onclick="removeCity(${index})">
+                ×
+            </button>
+        `;
+
+
+        selectedViaCities.appendChild(cityTag);
+
+
+        // ------------------------------
+        // Hidden input
+        // ------------------------------
+
+        const hiddenInput = document.createElement("input");
+
+        hiddenInput.type = "hidden";
+
+        hiddenInput.name = "via_to";
+
+        hiddenInput.value = city.id;
+
+
+        viaHiddenInputs.appendChild(hiddenInput);
+
+    });
+
+}
+
+
+// ======================================
+// REMOVE CITY
+// ======================================
+
+function removeCity(index) {
+
+    selectedCities.splice(index, 1);
+
+    displaySelectedCities();
+
+}
+
+
+// ======================================
+// INITIAL DISPLAY
+// ======================================
+
+displaySelectedCities();
+
+</script>
 </body>
 </html>

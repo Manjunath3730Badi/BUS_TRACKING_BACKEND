@@ -5,7 +5,7 @@ from .consumers import BusLocationConsumer
 websocket_urlpatterns = [
 
     re_path(
-        r'ws/bus/(?P<bus_id>[^/]+)/$',
+        r'ws/bus/(?P<trip_id>\d+)/$',
         BusLocationConsumer.as_asgi()
     ),
 

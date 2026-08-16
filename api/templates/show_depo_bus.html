@@ -107,6 +107,8 @@
             <th>Stop To</th>
             <th>Via</th>
             <th>Departure Time</th>
+            <th>Assign work</th>
+            <th>Status</th>
         </tr>
 
         {% for bus in buses %}
@@ -114,11 +116,78 @@
             <td>{{ bus.bus_id }}</td>
             <td>{{ bus.starting_from }}</td>
             <td>{{ bus.stop_to }}</td>
-            <td>{{ bus.via_to }}</td>
+            <td>
+    {% for city in bus.via_to.all %}
+        {{ city.name }}{% if not forloop.last %}, {% endif %}
+    {% empty %}
+        No via cities
+    {% endfor %}
+</td>
             <td>{{ bus.depature_time }}</td>
+
+
+        <!-- ASSIGN WORK -->
+
+        <td>
+
+            <a href="{% url 'assign_bus' bus.id %}">
+                <button type="button">
+                    Assign
+                </button>
+            </a>
+
+            <a href="{% url 'complete_bus' bus.id %}">
+                <button type="button">
+                    Complete
+                </button>
+            </a>
+
+        </td>
+
+
+        <!-- STATUS -->
+
+        <td>
+
+            {% if bus.live_status == "working" %}
+
+                <span class="status working">
+                    Working
+                </span>
+
+            {% elif bus.live_status == "not_working" %}
+
+                <span class="status not-working">
+                    Not Working
+                </span>
+
+            {% elif bus.live_status == "checking" %}
+
+                <span class="status checking">
+                    Checking...
+                </span>
+
+            {% else %}
+
+                <span class="status not-assigned">
+                    Not Assigned
+                </span>
+
+            {% endif %}
+
+        </td>
+
         </tr>
         {% endfor %}
     </table>
+
+    {% if messages %}
+    {% for message in messages %}
+        <div class="message {{ message.tags }}">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
 
 
 

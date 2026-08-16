@@ -25,8 +25,8 @@ from django.utils import timezone
 from datetime import timedelta
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
-
-from .models import Depo, Driver,Add_bus,DriverLiveLocation
+from django.urls import reverse
+from .models import Depo, Driver,Add_bus,DriverLiveLocation,BusAssignment,City
 
 
 
@@ -379,7 +379,6 @@ def driver_logout(request):
 
 
 
-
 # ============================================================================
 
 
@@ -387,15 +386,33 @@ def driver_logout(request):
 
 
 # ============================================================================
-
+logger = logging.getLogger(__name__)
 
 
 @ratelimit(key='ip', rate='5/m', block=True)
 def admin_login(request):
-    if request.method == 'POST':
-        username = request.POST.get('name')
-        password = request.POST.get('password')
 
+    if request.user.is_authenticated:
+
+        if request.user.is_superuser:
+            return redirect('admin_work')
+
+        return redirect('home')
+
+    if request.method == 'POST':
+
+        username = request.POST.get('name', '').strip()
+        password = request.POST.get('password', '')
+
+        if not username or not password:
+
+            return render(
+                request,
+                'admin_login.html',
+                {
+                    'error': 'Invalid username or password'
+                }
+            )
 
         user = authenticate(
             request,
@@ -403,28 +420,58 @@ def admin_login(request):
             password=password
         )
 
+        if user is not None and user.is_superuser:
 
+            login(request, user)
 
-        if user is not None:
+            # Optional: identify this session as admin
+            request.session['role'] = 'admin'
 
+            logger.info(
+                "Admin login successful: %s",
+                user.username
+            )
 
-            if user.is_superuser:
-                logger.info(
-                    f"Admin login: {user.username}")
-                login(request, user)
-                return redirect('admin_work')
+            return redirect('admin_work')
 
-        return render(request, 'admin_login.html', {
-            'error': 'Invalid username or password'
-        })
+        logger.warning(
+            "Failed admin login attempt for username: %s",
+            username
+        )
+
+        return render(
+            request,
+            'admin_login.html',
+            {
+                'error': 'Invalid username or password'
+            }
+        )
 
     return render(request, 'admin_login.html')
 
 
 
+def admin_required(view_func):
+
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+
+        if not request.user.is_authenticated:
+            return redirect('admin_login')
+
+        if not request.user.is_superuser:
+            return HttpResponseForbidden(
+                "Admin access required."
+            )
+
+        return view_func(request, *args, **kwargs)
+
+    return wrapper
 
 
 
+
+@admin_required
 @staff_member_required
 @login_required
 def admin_work(request):
@@ -440,9 +487,133 @@ def admin_work(request):
 
 
 
+@admin_required
+@staff_member_required
+@login_required
+def city_management(request):
+
+    if not request.user.is_superuser:
+        return HttpResponseForbidden(
+            "You are not allowed to access this page"
+        )
+
+    cities = City.objects.all().order_by("name")
+
+    return render(
+        request,
+        "city_management.html",
+        {
+            "cities": cities
+        }
+    )
+
+
+
+
 
 @staff_member_required
 @login_required
+def add_city(request):
+
+    if not request.user.is_superuser:
+        return HttpResponseForbidden(
+            "You are not allowed to access this page"
+        )
+
+    if request.method == "POST":
+
+        city_name = request.POST.get("name", "").strip()
+
+        if not city_name:
+            messages.error(request, "City name is required.")
+            return redirect("city_management")
+
+        # Check case-insensitively
+        if City.objects.filter(name__iexact=city_name).exists():
+            messages.error(request, "City already exists.")
+            return redirect("city_management")
+
+        City.objects.create(
+            name=city_name,
+            is_active=True
+        )
+
+        messages.success(request, "City added successfully.")
+
+        return redirect("city_management")
+
+    return redirect("city_management")
+
+
+
+
+
+@staff_member_required
+@login_required
+def update_city(request, city_id):
+
+    if not request.user.is_superuser:
+        return HttpResponseForbidden(
+            "You are not allowed to access this page"
+        )
+
+    city = get_object_or_404(City, id=city_id)
+
+    if request.method == "POST":
+
+        city_name = request.POST.get("name", "").strip()
+
+        if not city_name:
+            messages.error(request, "City name is required.")
+            return redirect("city_management")
+
+        # Don't allow duplicate city names
+        duplicate = City.objects.filter(
+            name__iexact=city_name
+        ).exclude(id=city.id).exists()
+
+        if duplicate:
+            messages.error(request, "Another city with this name already exists.")
+            return redirect("city_management")
+
+        city.name = city_name
+        city.save()
+
+        messages.success(request, "City updated successfully.")
+
+    return redirect("city_management")
+
+
+
+
+
+@staff_member_required
+@login_required
+def delete_city(request, city_id):
+
+    if not request.user.is_superuser:
+        return HttpResponseForbidden(
+            "You are not allowed to access this page"
+        )
+
+    city = get_object_or_404(City, id=city_id)
+
+    if request.method == "POST":
+
+        city.delete()
+
+        messages.success(request, "City deleted successfully.")
+
+    return redirect("city_management")
+
+
+
+
+
+
+@staff_member_required
+@login_required
+
 def create_driver(request):
 
 
@@ -606,33 +777,90 @@ def reset_driver_password(request):
               # DEPO WORK
 
 # =====================================================
+logger = logging.getLogger(__name__)
 
-
-@ratelimit(key='ip', rate='5/m', block=True)
+@ratelimit(key='ip', rate='5/m', method='POST', block=True)
 def depo_login(request):
 
     if request.method == 'POST':
 
-        depo_name = request.POST.get('depo_name')
-        password = request.POST.get('password')
+        depo_name = request.POST.get(
+            'depo_name',
+            ''
+        ).strip()
 
-        depo = Depo.objects.filter(depo_name=depo_name).first()
+        password = request.POST.get(
+            'password',
+            ''
+        )
 
-        if depo and check_password(password, depo.password):
+        # -----------------------------
+        # Validate input
+        # -----------------------------
 
-            logger.info(
-                f"Depo login: {depo.depo_name}"
+        if not depo_name or not password:
+
+            messages.error(
+                request,
+                "Invalid depo name or password."
             )
 
-            request.session['depo_name'] = depo.depo_name
-            request.session['depo_id'] = depo.id
+            return render(
+                request,
+                'depo_login.html'
+            )
 
-            return redirect('depo_dashboard')
+        # -----------------------------
+        # Find depot
+        # -----------------------------
 
-        else:
-            messages.error(request, "Invalid depo name or password")
+        depo = Depo.objects.filter(
+            depo_name__iexact=depo_name
+        ).first()
 
-    return render(request, 'depo_login.html')
+        # -----------------------------
+        # Verify password
+        # -----------------------------
+
+        if depo and check_password(
+            password,
+            depo.password
+        ):
+
+            # Destroy old session
+            request.session.flush()
+
+            # Create authenticated session
+            request.session['authenticated'] = True
+            request.session['role'] = 'depo'
+            request.session['depo_id'] = depo.pk
+
+            logger.info(
+                "Successful depot login: %s",
+                depo.depo_name
+            )
+
+            return redirect(
+                'depo_dashboard'
+            )
+
+        # -----------------------------
+        # Failed login
+        # -----------------------------
+
+        logger.warning(
+            "Failed depot login attempt."
+        )
+
+        messages.error(
+            request,
+            "Invalid depo name or password."
+        )
+
+    return render(
+        request,
+        'depo_login.html'
+    )
 
 
 
@@ -647,10 +875,29 @@ def depo_login_required(view_func):
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
 
-        if 'depo_name' not in request.session:
+        # Check authentication
+        if request.session.get('authenticated') is not True:
             return redirect('depo_login')
 
-        return view_func(request, *args, **kwargs)
+        # Check role
+        if request.session.get('role') != 'depo':
+            return HttpResponseForbidden(
+                "Depo access required."
+            )
+
+        # Check depot ID
+        depo_id = request.session.get('depo_id')
+
+        if not depo_id:
+            request.session.flush()
+            return redirect('depo_login')
+
+        # Continue
+        return view_func(
+            request,
+            *args,
+            **kwargs
+        )
 
     return wrapper
 
@@ -662,14 +909,23 @@ def depo_login_required(view_func):
 # Dashboard
 def depo_dashboard(request):
 
-    if 'depo_name' not in request.session:
+    depo_id = request.session.get('depo_id')
+
+    depo = Depo.objects.filter(
+        id=depo_id
+    ).first()
+
+    if not depo:
+        request.session.flush()
         return redirect('depo_login')
 
-    depo_name =request.session['depo_name']
-
-    return render(request, 'depo_dashboard.html', {
-        'depo_name': depo_name
-    })
+    return render(
+        request,
+        'depo_dashboard.html',
+        {
+            'depo': depo
+        }
+    )
 
 
 
@@ -686,28 +942,162 @@ def depo_logout(request):
 
 
 
-
-@depo_login_required
 def show_depo_bus(request):
-    buses = None
 
-    if 'depo_name' not in request.session:
+    depo_id = request.session.get('depo_id')
+
+    depo = Depo.objects.filter(
+        id=depo_id
+    ).first()
+
+    if not depo:
+        request.session.flush()
         return redirect('depo_login')
 
+    buses = Add_bus.objects.filter(
+        depo=depo
+    ).order_by('bus_id')
 
-    depo_name = request.session['depo_name']
+    for bus in buses:
+        bus.live_status = get_bus_status(bus)
 
-        # check depo exists
-    if request.method == 'POST':
-        depo_user = request.POST.get('depo').strip()
+    return render(
+        request,
+        'show_depo_bus.html',
+        {
+            'buses': buses,
+            'depo': depo
+        }
+    )
 
-        if depo_user.lower() == depo_name.lower():
-            # show only buses of that depo
-             buses = Add_bus.objects.filter(depo=depo_name).order_by('bus_id')
-        else:
-             messages.error(request, "you can view only your depo busess")
 
-    return render(request, 'show_depo_bus.html', {'buses': buses})
+
+@depo_login_required
+def assign_bus(request, bus_id):
+
+    depo_id = request.session.get('depo_id')
+
+    # Get the logged-in depot
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    # IMPORTANT:
+    # Only allow this depot to access its own bus
+    bus = get_object_or_404(
+        Add_bus,
+        id=bus_id,
+        depo=depo
+    )
+
+    # Check if already assigned
+    existing = BusAssignment.objects.filter(
+        bus=bus,
+        completed_at__isnull=True
+    ).first()
+
+    if existing:
+        messages.warning(
+            request,
+            "This bus is already assigned."
+        )
+
+        return redirect(
+            'show_depo_bus'
+        )
+
+    # Create assignment
+    BusAssignment.objects.create(
+        bus=bus,
+        depo=depo
+    )
+
+    messages.success(
+        request,
+        "Bus assigned successfully."
+    )
+
+    return redirect(
+        f"{reverse('show_depo_bus')}?depo={depo_id}"
+    )
+
+
+@depo_login_required
+def complete_bus(request, bus_id):
+
+    if 'depo_id' not in request.session:
+        return redirect('depo_login')
+
+    depo_id = request.session.get('depo_id')
+
+    # Get the logged-in depot
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    bus = get_object_or_404(
+        Add_bus,
+        id=bus_id,
+        depo=depo
+    )
+
+    assignment = BusAssignment.objects.filter(
+        bus=bus,
+        completed_at__isnull=True
+    ).first()
+
+    if assignment:
+
+        assignment.completed_at = timezone.now()
+        assignment.status = "completed"
+        assignment.save()
+
+
+    else:
+
+        messages.warning(
+            request,
+            "This bus is not currently assigned."
+        )
+
+    return redirect(f"{reverse('show_depo_bus')}?depo={depo_id}")
+
+
+
+
+
+def get_bus_status(bus):
+
+    assignment = BusAssignment.objects.filter(
+        bus=bus,
+        completed_at__isnull=True
+    ).order_by('-assigned_at').first()
+
+    # No assignment
+    if not assignment:
+        return "not_assigned"
+
+    # 2 minutes has not passed
+    check_time = assignment.assigned_at + timedelta(minutes=2)
+
+    if timezone.now() < check_time:
+        return "checking"
+
+    # Find driver's live location
+    live_location = DriverLiveLocation.objects.filter(
+        bus_id=bus.bus_id
+    ).first()
+
+    # Driver is using the same bus
+    if live_location:
+
+        if live_location.bus_id == bus.bus_id:
+            return "working"
+
+    # No matching live location
+    return "not_working"
 
 
 
@@ -716,99 +1106,366 @@ def show_depo_bus(request):
 @depo_login_required
 def add_bus(request):
 
-    if 'depo_name' not in request.session:
-        return redirect('depo_login')
+    # Get logged-in depot from session
+    depo_id = request.session.get('depo_id')
+
+    # Make sure depot still exists
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    # Active cities for the form
+    cities = City.objects.filter(
+        is_active=True
+    ).order_by("name")
 
     if request.method == 'POST':
 
-        entered_depo =request.POST['depo']
-        logged_depo =request.session.get('depo_name')   # depo name from login session
+        bus_id = request.POST.get(
+            'bus_id',
+            ''
+        ).strip()
 
-        # check depo name match
-        if entered_depo != logged_depo:
-            messages.error(request, 'Please enter valid depo name!')
-            return render(request, 'add_bus.html')
+        starting_from = request.POST.get(
+            'starting_from',
+            ''
+        ).strip()
 
-        bus_id = request.POST['bus_id']
-        starting_from = request.POST['starting_from']
-        stop_to = request.POST['stop_to']
-        via_to = request.POST['via_to']
-        depature_time = request.POST.get('depature_time')
+        stop_to = request.POST.get(
+            'stop_to',
+            ''
+        ).strip()
+
+        via_city_ids = request.POST.getlist(
+            'via_to'
+        )
+
+        depature_time = request.POST.get(
+            'depature_time'
+        )
+
+        # -----------------------------
+        # Validate required fields
+        # -----------------------------
+
+        if not bus_id or not starting_from or not stop_to or not depature_time:
+
+            messages.error(
+                request,
+                "Please fill all required fields."
+            )
+
+            return render(
+                request,
+                'add_bus.html',
+                {
+                    'cities': cities
+                }
+            )
+
+        # -----------------------------
+        # Check duplicate bus
+        # -----------------------------
 
         if Add_bus.objects.filter(
-                depo=entered_depo,
-                bus_id=bus_id,
-                starting_from=starting_from,
-                stop_to=stop_to,
-                via_to=via_to,
-                depature_time=depature_time
+            depo=depo,
+            bus_id=bus_id,
+            starting_from=starting_from,
+            stop_to=stop_to,
+            depature_time=depature_time
         ).exists():
-            messages.error(request, 'Bus already exists!')
+
+            messages.error(
+                request,
+                "Bus already exists!"
+            )
+
         else:
-            bus = Add_bus(
-                depo=entered_depo,
+
+            # -----------------------------
+            # Create bus
+            # -----------------------------
+
+            bus = Add_bus.objects.create(
+                depo=depo,
                 bus_id=bus_id,
                 starting_from=starting_from,
                 stop_to=stop_to,
-                via_to=via_to,
                 depature_time=depature_time
             )
-            bus.save()
-            messages.success(request, 'Bus added successfully!')
 
-    return render(request, 'add_bus.html')
+            # -----------------------------
+            # Add multiple via cities
+            # -----------------------------
 
+            if via_city_ids:
+                bus.via_to.set(
+                    via_city_ids
+                )
+
+            messages.success(
+                request,
+                "Bus added successfully!"
+            )
+
+    return render(
+        request,
+        'add_bus.html',
+        {
+            'cities': cities,
+            'depo': depo
+        }
+    )
 
 
 
 
 
 @depo_login_required
-def update_bus(request,id):
+def update_bus(request, id):
+
+    # =====================================
+    # GET LOGGED-IN DEPOT
+    # =====================================
+
+    depo_id = request.session.get('depo_id')
+
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    # =====================================
+    # GET ONLY THIS DEPOT'S BUS
+    # =====================================
+
+    add_bus = get_object_or_404(
+        Add_bus,
+        id=id,
+        depo=depo
+    )
+
+    # =====================================
+    # ACTIVE CITIES
+    # =====================================
+
+    cities = City.objects.filter(
+        is_active=True
+    ).order_by('name')
 
 
-    if 'depo_name' not in request.session:
-        return redirect('depo_login')
-
-    add_bus=Add_bus.objects.get(id=id)
+    # =====================================
+    # POST
+    # =====================================
 
     if request.method == "POST":
-        add_bus.bus_id=request.POST.get("bus_id")
-        add_bus.starting_from=request.POST.get("starting_from")
-        add_bus.stop_to=request.POST.get("stop_to")
-        add_bus.via_to=request.POST.get("via_to")
-        add_bus.depature_time=request.POST.get("depature_time")
-        add_bus.save()
-        messages.success(request, 'Bus updated successfully')
-        return redirect('view_bus')
-    return render(request,'update_bus.html',{'add_bus': add_bus})
 
+        bus_id = request.POST.get(
+            "bus_id",
+            ""
+        ).strip()
+
+        starting_from_name = request.POST.get(
+            "starting_from",
+            ""
+        ).strip()
+
+        stop_to_name = request.POST.get(
+            "stop_to",
+            ""
+        ).strip()
+
+        departure_time = request.POST.get(
+            "depature_time"
+        )
+
+        via_city_ids = request.POST.getlist(
+            "via_to"
+        )
+
+
+        # =====================================
+        # REQUIRED FIELD VALIDATION
+        # =====================================
+
+        if (
+            not bus_id
+            or not starting_from_name
+            or not stop_to_name
+            or not departure_time
+        ):
+
+            messages.error(
+                request,
+                "Please fill all required fields."
+            )
+
+            return render(
+                request,
+                "update_bus.html",
+                {
+                    "add_bus": add_bus,
+                    "cities": cities,
+                }
+            )
+
+
+        # =====================================
+        # VALIDATE STARTING CITY
+        # =====================================
+
+        starting_city = City.objects.filter(
+            name__iexact=starting_from_name,
+            is_active=True
+        ).first()
+
+        if not starting_city:
+
+            messages.error(
+                request,
+                f"Starting city '{starting_from_name}' does not exist."
+            )
+
+            return render(
+                request,
+                "update_bus.html",
+                {
+                    "add_bus": add_bus,
+                    "cities": cities,
+                }
+            )
+
+
+        # =====================================
+        # VALIDATE STOP CITY
+        # =====================================
+
+        stop_city = City.objects.filter(
+            name__iexact=stop_to_name,
+            is_active=True
+        ).first()
+
+        if not stop_city:
+
+            messages.error(
+                request,
+                f"Destination city '{stop_to_name}' does not exist."
+            )
+
+            return render(
+                request,
+                "update_bus.html",
+                {
+                    "add_bus": add_bus,
+                    "cities": cities,
+                }
+            )
+
+
+        # =====================================
+        # UPDATE BUS
+        # =====================================
+
+        add_bus.bus_id = bus_id
+
+        add_bus.starting_from = starting_city.name
+
+        add_bus.stop_to = stop_city.name
+
+        add_bus.depature_time = departure_time
+
+
+        # =====================================
+        # SAVE BUS
+        # =====================================
+
+        add_bus.save()
+
+
+        # =====================================
+        # SAVE VIA CITIES
+        # =====================================
+
+        # Remove invalid/inactive city IDs
+        valid_city_ids = City.objects.filter(
+            id__in=via_city_ids,
+            is_active=True
+        ).values_list(
+            'id',
+            flat=True
+        )
+
+        add_bus.via_to.set(
+            valid_city_ids
+        )
+
+
+        # =====================================
+        # SUCCESS
+        # =====================================
+
+        messages.success(
+            request,
+            "Bus updated successfully."
+        )
+
+        return redirect(
+            "view_bus"
+        )
+
+
+    # =====================================
+    # GET
+    # =====================================
+
+    return render(
+        request,
+        "update_bus.html",
+        {
+            "add_bus": add_bus,
+            "cities": cities,
+        }
+    )
 
 
 
 
 
 @depo_login_required
-def delete_bus(request,id):
-
-    if 'depo_name' not in request.session:
-        return redirect('depo_login')
+def delete_bus(request, id):
 
     if request.method != 'POST':
-        return HttpResponseForbidden("Invalid request")
+        return HttpResponseForbidden(
+            "Invalid request"
+        )
 
-    bus= Add_bus.objects.filter(id=id).first()
+    # Get logged-in depot
+    depo_id = request.session.get('depo_id')
+
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    # Get bus ONLY if it belongs to this depot
+    bus = Add_bus.objects.filter(
+        id=id,
+        depo=depo
+    ).first()
 
     if not bus:
-        return HttpResponse("Invalid Bus ID")
-
-    if bus.depo != request.session.get['depo_name']:
         return HttpResponseForbidden(
-            "You are not allowed to delete this bus"
+            "You are not allowed to delete this bus."
         )
 
     bus.delete()
-    messages.success(request, 'Bus deleted successfully')
+
+    messages.success(
+        request,
+        "Bus deleted successfully."
+    )
+
     return redirect('view_bus')
 
 
@@ -817,26 +1474,56 @@ def delete_bus(request,id):
 @depo_login_required
 def view_bus(request):
 
-    if 'depo_name' not in request.session:
-        return redirect('depo_login')
+    # Get logged-in depot
+    depo_id = request.session.get('depo_id')
 
-    add_bus = None
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    add_bus = Add_bus.objects.none()
 
     if request.method == "POST":
-        bus_id = request.POST.get("bus_id")
-        logged_depo = request.session.get('depo_name')   # login depo
 
-        add_bus =Add_bus.objects.filter(
-            depo=logged_depo,
-            bus_id=bus_id
-        )
+        bus_id = request.POST.get(
+            "bus_id",
+            ""
+        ).strip()
+
+        if not bus_id:
+            messages.error(
+                request,
+                "Please enter a bus ID."
+            )
+
+            return render(
+                request,
+                'view_bus.html',
+                {
+                    "add_bus": add_bus
+                }
+            )
+
+        # Only search inside logged-in depot
+        add_bus = Add_bus.objects.filter(
+            depo=depo,
+            bus_id__iexact=bus_id
+        ).order_by('bus_id')
 
         if not add_bus.exists():
-            messages.error(request, "Bus not found in your depo!")
+            messages.error(
+                request,
+                "Bus not found in your depo!"
+            )
 
-    return render(request, 'view_bus.html', {"add_bus": add_bus})
-
-
+    return render(
+        request,
+        'view_bus.html',
+        {
+            "add_bus": add_bus
+        }
+    )
 
 
 # **************************************************************
@@ -1008,143 +1695,212 @@ def driver_jwt_required(view_func):
 @ratelimit(key='ip', rate='60/m', block=True)
 
 def update_location_api(request):
+
     print("update_location_api called")
 
     bus_id = request.bus_id
     print("BUS ID FROM DRIVER:", repr(bus_id))
 
-    starting_from = request.data.get('starting_from')
-    stop_to = request.data.get('stop_to')
-    via_to = request.data.get('via_to')
-    depature_time = request.data.get('depature_time')
-    latitude = request.data.get('latitude')
-    longitude = request.data.get('longitude')
-    depo=request.data.get('depo')
+    trip_id = request.data.get("trip_id")
 
-    if not starting_from or not stop_to or not via_to or not depature_time:
+    starting_from = request.data.get("starting_from")
+    stop_to = request.data.get("stop_to")
+    depature_time = request.data.get("depature_time")
+    latitude = request.data.get("latitude")
+    longitude = request.data.get("longitude")
+    depo = request.data.get("depo")
 
+
+
+
+    # =========================
+    # REQUIRED FIELD CHECK
+    # =========================
+
+    if not trip_id:
+        return Response({
+            "success": False,
+            "message": "Trip ID is required"
+        })
+
+    if not starting_from or not stop_to or not depature_time:
         return Response({
             "success": False,
             "message": "Please enter all fields"
         })
 
-    if not latitude or not longitude:
-
+    if latitude is None or longitude is None:
         return Response({
             "success": False,
             "message": "Location not found"
         })
 
-    bus_data = Add_bus.objects.filter(
-        bus_id=bus_id,
-        starting_from=starting_from,
-        stop_to=stop_to,
-        via_to=via_to,
-        depature_time=depature_time,
-        depo=depo,
-    ).first()
+    # =========================
+    # GET EXACT TRIP
+    # =========================
 
-    if not bus_data:
+    try:
+        trip = Add_bus.objects.get(
+            id=trip_id,
+            bus_id=bus_id
+        )
+
+    except Add_bus.DoesNotExist:
 
         return Response({
             "success": False,
-            "message": "Bus not found"
+            "message": "Bus trip not found"
         })
 
-    driver = Driver.objects.get(bus_id=bus_id)
+    print("FOUND TRIP:", trip.id)
 
+    # =========================
+    # GET DRIVER
+    # =========================
 
+    try:
+        driver = Driver.objects.get(bus_id=bus_id)
+
+    except Driver.DoesNotExist:
+
+        return Response({
+            "success": False,
+            "message": "Driver not found"
+        })
+
+    # =========================
+    # GET VIA CITIES
+    # =========================
+
+    via_cities = list(
+        trip.via_to.values_list("name", flat=True)
+    )
+
+    via_to_string = ", ".join(via_cities)
+
+    # =========================
+    # UPDATE LIVE LOCATION
+    # =========================
     DriverLiveLocation.objects.update_or_create(
-        driver=driver,
-        bus_id=bus_id,
-        starting_from=starting_from,
-        stop_to=stop_to,
-        via_to=via_to,
-        depature_time=depature_time,
-        depo=depo,
+        trip_id=trip.id,
+
         defaults={
-            "latitude" : float(latitude),
-            "longitude" : float(longitude),
+            "driver": driver,
+            "bus_id": bus_id,
+            "starting_from": trip.starting_from,
+            "stop_to": trip.stop_to,
+            "via_to": via_to_string,
+            "depature_time": trip.depature_time,
+            "depo": trip.depo,
+            "latitude": float(latitude),
+            "longitude": float(longitude),
         }
     )
 
-    # DEBUG
-    print("================================")
-    print("SENDING TO GROUP:", f"bus_{bus_id}")
-    print("LAT:", latitude)
-    print("LNG:", longitude)
-    print("starting_from",starting_from)
-    print("stop_to",stop_to)
-    print("depo",depo)
-    print("================================")
 
 
-   # SEND WEBSOCKET UPDATE HERE
+    # =========================
+    # WEBSOCKET UPDATE
+    # =========================
 
     channel_layer = get_channel_layer()
 
-
-    print("GROUP NAME:", f"bus_{bus_id}")
-    print("BUS ID FROM DRIVER:", repr(bus_id))
-
-    print("CHANNEL LAYER ID:", id(channel_layer))
-
     event = {
+
         "type": "location_update",
+
         "data": {
+
+            "trip_id": trip.id,
+
             "bus_id": bus_id,
-            "latitude": latitude,
-            "longitude": longitude,
+
+            "latitude": float(latitude),
+
+            "longitude": float(longitude),
+
         }
     }
 
-    print(event)
+    group_name = f"trip_{trip.id}"
+
+    print("WEBSOCKET EVENT:", event)
+    print("GROUP:", group_name)
 
     async_to_sync(channel_layer.group_send)(
-        f"bus_{bus_id}",
+        group_name,
         event
     )
-    print("GROUP SEND FINISHED")
-    print("LAT TYPE:", type(latitude))
-    print("LNG TYPE:", type(longitude))
 
-    all_stops = BusStop.objects.all()
+    # =========================
+    # CHECK STOPS
+    # =========================
+
+    all_stops = BusStop.objects.filter(
+        bus_id=bus_id
+    )
 
     for stop in all_stops:
 
         if is_stop_reached(
-                float(latitude),
-                float(longitude),
-                stop.latitude,
-                stop.longitude
+            float(latitude),
+            float(longitude),
+            stop.latitude,
+            stop.longitude
         ):
+
             VisitedStop.objects.get_or_create(
+
+                trip_id=trip.id,
+
                 bus_id=bus_id,
+
                 stop_name=stop.stop_name,
+
                 trip_date=date.today()
             )
 
+    # =========================
+    # JWT
+    # =========================
+
     payload = {
-            'driver_id': driver.id,
-            'bus_id': driver.bus_id,
-            'exp': datetime.datetime.utcnow()
-                   + datetime.timedelta(days=7)
-        }
+
+        "driver_id": driver.id,
+
+        "bus_id": driver.bus_id,
+
+        "exp": datetime.datetime.utcnow()
+        + datetime.timedelta(days=7)
+
+    }
 
     token = jwt.encode(
-            payload,
-            settings.JWT_SECRET_KEY,
-            algorithm='HS256',
+
+        payload,
+
+        settings.JWT_SECRET_KEY,
+
+        algorithm="HS256"
     )
 
+    # =========================
+    # RESPONSE
+    # =========================
 
     return Response({
-        "success": True,
-        'token': token,
-        "bus_id": driver.bus_id.upper(),
-        "message": "Location updated successfully"
-    })
 
+        "success": True,
+
+        "token": token,
+
+        "trip_id": trip.id,
+
+        "bus_id": driver.bus_id.upper(),
+
+        "message": "Location updated successfully"
+
+    })
 
 
 
@@ -1221,7 +1977,6 @@ def check_active_trip(request):
 # DROPDOWN SELECTION CODE SHOWN IN DRIVER LOCATION PAGE
 
 @api_view(['POST'])
-@driver_jwt_required
 def get_bus_trips(request, bus_id):
 
     trips = Add_bus.objects.filter(bus_id=bus_id)
@@ -1229,12 +1984,15 @@ def get_bus_trips(request, bus_id):
     data = []
 
     for trip in trips:
+        via_cities = list(
+            trip.via_to.values_list("name", flat=True)
+        )
         data.append({
             "id": trip.id,
             "bus_id": trip.bus_id,
             "starting_from": trip.starting_from,
             "stop_to": trip.stop_to,
-            "via_to": trip.via_to,
+            "via_to": via_cities,
             "depature_time": trip.depature_time,
             "depo": trip.depo
         })
@@ -1278,52 +2036,88 @@ def track_location_api(request):
 
     result = []
 
+    # ==================================================
     # CHECK LIVE BUSES
+    # ==================================================
+
     live_buses = DriverLiveLocation.objects.all()
 
     for bus in live_buses:
 
-        route = [bus.starting_from.strip().lower()]
+        route = []
 
-        if bus.via_to:
-            route.extend(
-                [place.strip().lower()
-                 for place in bus.via_to.split(',')]
+        if bus.starting_from:
+            route.append(
+                bus.starting_from.strip().lower()
             )
 
-        route.append(bus.stop_to.strip().lower())
+        # DriverLiveLocation.via_to is a STRING
+        if bus.via_to:
+            route.extend(
+                place.strip().lower()
+                for place in bus.via_to.split(',')
+                if place.strip()
+            )
 
+        if bus.stop_to:
+            route.append(
+                bus.stop_to.strip().lower()
+            )
+
+        # Check source -> destination order
         if user_start in route and user_stop in route:
 
             if route.index(user_start) < route.index(user_stop):
 
                 result.append({
-
+                    "trip_id": bus.trip_id,
                     "bus_id": bus.bus_id,
                     "starting_from": bus.starting_from,
                     "via_to": bus.via_to,
                     "stop_to": bus.stop_to,
-                    "depature_time": bus.depature_time,
+                    "depature_time": str(bus.depature_time),
                     "latitude": bus.latitude,
                     "longitude": bus.longitude,
                     "live": True,
                 })
 
+
+    # ==================================================
     # CHECK NORMAL BUSES
+    # ==================================================
+
     buses = Add_bus.objects.all()
 
     for bus in buses:
 
-        route = [bus.starting_from.strip().lower()]
+        # Get ManyToMany city names
+        via_cities = list(
+            bus.via_to.values_list(
+                "name",
+                flat=True
+            )
+        )
 
-        if bus.via_to:
-            route.extend(
-                [place.strip().lower()
-                 for place in bus.via_to.split(',')]
+        route = []
+
+        if bus.starting_from:
+            route.append(
+                bus.starting_from.strip().lower()
             )
 
-        route.append(bus.stop_to.strip().lower())
+        # Add via cities
+        route.extend(
+            place.strip().lower()
+            for place in via_cities
+            if place
+        )
 
+        if bus.stop_to:
+            route.append(
+                bus.stop_to.strip().lower()
+            )
+
+        # Check source -> destination order
         if user_start in route and user_stop in route:
 
             if route.index(user_start) < route.index(user_stop):
@@ -1332,26 +2126,32 @@ def track_location_api(request):
 
                 for existing_bus in result:
 
-                    if existing_bus['bus_id'] == bus.bus_id:
-
+                    if existing_bus["bus_id"] == bus.bus_id:
                         already_exists = True
                         break
 
                 if not already_exists:
 
                     result.append({
-
+                        "trip_id": bus.id,
                         "bus_id": bus.bus_id,
                         "starting_from": bus.starting_from,
-                        "via_to": bus.via_to,
+                        "via_to": via_cities,
                         "stop_to": bus.stop_to,
-                        "depature_time": bus.depature_time,
+                        "depature_time": str(bus.depature_time),
+                        "latitude": None,
+                        "longitude": None,
                         "live": False,
                     })
 
+
+    # ==================================================
+    # SORT BY DEPARTURE TIME
+    # ==================================================
+
     result = sorted(
         result,
-        key=lambda x: x['depature_time']
+        key=lambda x: x["depature_time"]
     )
 
     return Response(result)
@@ -1381,65 +2181,91 @@ def search_bus_api(request):
 
     for bus in buses:
 
-        stops = [bus.starting_from.strip()]
+        # =========================
+        # GET VIA CITY NAMES
+        # =========================
+        via_cities = list(
+            bus.via_to.values_list("name", flat=True)
+        )
 
-        if bus.via_to:
-            stops.extend(
-                [stop.strip() for stop in bus.via_to.split(',')]
-            )
+        # =========================
+        # BUILD COMPLETE ROUTE
+        # =========================
+        stops = []
 
-        stops.append(bus.stop_to.strip())
+        if bus.starting_from:
+            stops.append(bus.starting_from.strip())
 
+        stops.extend(
+            city.strip()
+            for city in via_cities
+            if city
+        )
+
+        if bus.stop_to:
+            stops.append(bus.stop_to.strip())
+
+        # =========================
+        # LOWERCASE FOR COMPARISON
+        # =========================
         stops_lower = [s.lower() for s in stops]
 
         source = starting_from.strip().lower()
         destination = stop_to.strip().lower()
 
+        # =========================
+        # CHECK ROUTE
+        # =========================
         if source in stops_lower and destination in stops_lower:
 
             source_index = stops_lower.index(source)
             destination_index = stops_lower.index(destination)
 
+            # Source must come before destination
             if source_index < destination_index:
 
+                # =========================
+                # CHECK LIVE BUS
+                # =========================
                 live_bus = DriverLiveLocation.objects.filter(
-                    bus_id=bus.bus_id,
-                    starting_from=bus.starting_from,
-                    stop_to=bus.stop_to,
-                    depature_time=bus.depature_time,
+                    trip_id=bus.id
                 ).first()
 
+                # =========================
+                # LIVE BUS
+                # =========================
                 if live_bus:
 
                     result.append({
-                    "id": bus.id,
-                    "bus_id": bus.bus_id,
-                    "starting_from": bus.starting_from,
-                    "via_to": bus.via_to,
-                    "stop_to": bus.stop_to,
-                    "depature_time": str(bus.depature_time),
-                    "latitude": live_bus.latitude,
-                    "longitude": live_bus.longitude,
-                    "live": True
+                        "trip_id": bus.id,
+                        "bus_id": bus.bus_id,
+                        "starting_from": bus.starting_from,
+                        "via_to": via_cities,
+                        "stop_to": bus.stop_to,
+                        "depature_time": str(bus.depature_time),
+                        "latitude": live_bus.latitude,
+                        "longitude": live_bus.longitude,
+                        "live": True
                     })
 
-
+                # =========================
+                # BUS NOT LIVE
+                # =========================
                 else:
+
                     result.append({
-                    "id": bus.id,
-                    "bus_id": bus.bus_id,
-                    "starting_from": bus.starting_from,
-                    "via_to": bus.via_to,
-                    "stop_to": bus.stop_to,
-                    "depature_time": str(bus.depature_time),
-                    "latitude": None,
-                    "longitude": None,
-                    "live": False
+                        "trip_id": bus.id,
+                        "bus_id": bus.bus_id,
+                        "starting_from": bus.starting_from,
+                        "via_to": via_cities,
+                        "stop_to": bus.stop_to,
+                        "depature_time": str(bus.depature_time),
+                        "latitude": None,
+                        "longitude": None,
+                        "live": False
                     })
 
     return Response(result)
-
-
 
 # ******************************************************************************
 
@@ -1465,16 +2291,17 @@ def all_locations(request):
 
     for bus in buses:
 
-        locations.add(bus.starting_from.strip())
-        locations.add(bus.stop_to.strip())
+        if bus.starting_from:
+            locations.add(bus.starting_from.strip())
 
-        if bus.via_to:
+        if bus.stop_to:
+            locations.add(bus.stop_to.strip())
 
-            for stop in bus.via_to.split(','):
+        for stop in bus.via_to.values_list("name", flat=True):
+            if stop:
                 locations.add(stop.strip())
 
     return Response(sorted(locations))
-
 
 
 
@@ -1527,36 +2354,39 @@ def is_stop_reached(bus_lat, bus_lon, stop_lat, stop_lon):
 @driver_jwt_required
 def end_trip_api(request):
 
-    bus_id = request.bus_id
 
-    bus = Add_bus.objects.filter(
-        bus_id=bus_id,
-    ).first()
+    trip_id = request.data.get("trip_id")
+
+
 
     driver_location = DriverLiveLocation.objects.filter(
-        bus_id=bus_id).first()
+         trip_id=trip_id).first()
 
-    if not bus:
+    if not trip_id:
         return Response({
             "success": False,
             "message": "Bus not found"
         })
 
+    # get exact bus information from trip
+    bus_id = driver_location.bus_id
+
+
     via_stops = [
         stop.strip()
-        for stop in bus.via_to.split(',')
+        for stop in driver_location.via_to.split(',')
         if stop.strip()
     ]
 
     assigned_route = (
-        [bus.starting_from]
+        [driver_location.starting_from]
         + via_stops
-        + [bus.stop_to]
+        + [driver_location.stop_to]
     )
 
     visited_stops = list(
         VisitedStop.objects.filter(
-            bus_id=bus_id,
+            trip_id=trip_id,
             trip_date=date.today()
         ).values_list(
             'stop_name',
@@ -1603,60 +2433,248 @@ def end_trip_api(request):
 
 # ***********************************************************8
 
-
-@staff_member_required
-@login_required
+@depo_login_required
 def add_stop(request):
 
-    if not request.user.is_superuser:
-        return HttpResponseForbidden(
-            "You are not allowed to create drivers"
-        )
+    # =====================================
+    # GET LOGGED-IN DEPOT
+    # =====================================
+
+    depo_id = request.session.get('depo_id')
+
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    # =====================================
+    # ACTIVE CITIES
+    # =====================================
+
+    cities = City.objects.filter(
+        is_active=True
+    ).order_by("name")
 
     if request.method == "POST":
 
-        stop_name = request.POST.get("stop_name")
-        sequence_no = request.POST.get("sequence_no")
-        bus_id = request.POST.get("bus_id")
-        latitude = request.POST.get("latitude")
-        longitude = request.POST.get("longitude")
+        stop_name = request.POST.get(
+            "stop_name",
+            ""
+        ).strip()
+
+        sequence_no = request.POST.get(
+            "sequence_no",
+            ""
+        ).strip()
+
+        bus_id = request.POST.get(
+            "bus_id",
+            ""
+        ).strip()
+
+        latitude = request.POST.get(
+            "latitude",
+            ""
+        ).strip()
+
+        longitude = request.POST.get(
+            "longitude",
+            ""
+        ).strip()
+
+
+        # =====================================
+        # REQUIRED FIELDS
+        # =====================================
+
+        if not all([
+            stop_name,
+            sequence_no,
+            bus_id,
+            latitude,
+            longitude
+        ]):
+
+            messages.error(
+                request,
+                "Please fill out all fields."
+            )
+
+            return redirect("add_stop")
+
+
+        # =====================================
+        # FIND BUS ONLY IN LOGGED-IN DEPOT
+        # =====================================
+
+        bus = Add_bus.objects.filter(
+            bus_id__iexact=bus_id,
+            depo=depo
+        ).first()
+
+        if not bus:
+
+            messages.error(
+                request,
+                f"Bus ID '{bus_id}' does not belong to your depo."
+            )
+
+            return redirect("add_stop")
+
+
+        # =====================================
+        # VALIDATE CITY
+        # =====================================
+
+        city = City.objects.filter(
+            name__iexact=stop_name,
+            is_active=True
+        ).first()
+
+        if not city:
+
+            messages.error(
+                request,
+                "Please select a valid city from the suggestions."
+            )
+
+            return redirect("add_stop")
+
+
+        # =====================================
+        # VALIDATE NUMBERS
+        # =====================================
+
+        try:
+
+            latitude = float(latitude)
+
+            longitude = float(longitude)
+
+            sequence_no = int(sequence_no)
+
+        except (ValueError, TypeError):
+
+            messages.error(
+                request,
+                "Latitude, longitude and sequence number must be valid numbers."
+            )
+
+            return redirect("add_stop")
+
+
+        # =====================================
+        # VALIDATE LATITUDE
+        # =====================================
+
+        if not -90 <= latitude <= 90:
+
+            messages.error(
+                request,
+                "Invalid latitude."
+            )
+
+            return redirect("add_stop")
+
+
+        # =====================================
+        # VALIDATE LONGITUDE
+        # =====================================
+
+        if not -180 <= longitude <= 180:
+
+            messages.error(
+                request,
+                "Invalid longitude."
+            )
+
+            return redirect("add_stop")
+
+
+        # =====================================
+        # VALIDATE SEQUENCE
+        # =====================================
+
+        if sequence_no < 1:
+
+            messages.error(
+                request,
+                "Sequence number must be greater than 0."
+            )
+
+            return redirect("add_stop")
+
+
+        # =====================================
+        # CHECK DUPLICATE STOP
+        # =====================================
+
+        if BusStop.objects.filter(
+            bus_id=bus.bus_id,
+            stop_name__iexact=city.name,
+            sequence_no=sequence_no
+        ).exists():
+
+            messages.error(
+                request,
+                "This stop already exists for this bus and sequence number."
+            )
+
+            return redirect("add_stop")
+
+
+        # =====================================
+        # CREATE BUS STOP
+        # =====================================
 
         BusStop.objects.create(
-            bus_id=bus_id,
-            stop_name=stop_name,
-            latitude=float(latitude),
-            longitude=float(longitude),
+            bus_id=bus.bus_id,
+            stop_name=city.name,
+            latitude=latitude,
+            longitude=longitude,
             sequence_no=sequence_no
+        )
 
+
+        messages.success(
+            request,
+            "Bus stop added successfully."
         )
 
         return redirect("add_stop")
 
+
     return render(
         request,
-        "add_stop.html"
+        "add_stop.html",
+        {
+            "cities": cities,
+            "depo": depo
+        }
     )
 
 
-
-# =================================================================
-
-
+# ============================================
 # DEPO USER TRIP ERROR CODE
-
-
-#==========================================================
+#=============================================
 
 
 @depo_login_required
 def trip_errors(request):
 
-    if 'depo_name' not in request.session:
-        return redirect('depo_login')
+    # Get logged-in depot ID from session
+    depo_id = request.session.get('depo_id')
 
-    depo_name = request.session.get('depo_name')
+    # Make sure the depot still exists
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
 
-    data = TripException.objects.filter(depo=depo_name).order_by(
+    # Only show trip errors belonging to this depot
+    data = TripException.objects.filter(
+        depo=depo
+    ).order_by(
         '-created_at'
     )
 
@@ -1694,10 +2712,10 @@ def about(request):
 
 
 @api_view(['GET'])
-def get_live_location(request, bus_id):
+def get_live_location(request, trip_id):
 
     location = DriverLiveLocation.objects.filter(
-        bus_id=bus_id
+        trip_id=int(trip_id)
     ).first()
 
     if not location:
@@ -1705,8 +2723,533 @@ def get_live_location(request, bus_id):
             "success": False
         })
 
+    stops = BusStop.objects.filter(
+        bus_id=location.bus_id
+    ).order_by("sequence_no")
+
+    stop_data = []
+
+    for stop in stops:
+        stop_data.append({
+            "name": stop.stop_name,
+            "latitude": stop.latitude,
+            "longitude": stop.longitude,
+            "sequence_no": stop.sequence_no,
+        })
+
     return Response({
         "success": True,
         "latitude": location.latitude,
         "longitude": location.longitude,
     })
+
+
+#=======================================================
+#=======================================================
+#=======================================================
+
+@staff_member_required
+@login_required
+def manage_stops(request):
+
+    if not request.user.is_superuser:
+        return HttpResponseForbidden(
+            "You are not allowed to view stops"
+        )
+
+    bus_id = request.GET.get("bus_id", "").strip()
+
+    stops = []
+
+    if bus_id:
+        stops = BusStop.objects.filter(
+            bus_id__iexact=bus_id
+        ).order_by("sequence_no")
+
+    return render(
+        request,
+        "manage_stops.html",
+        {
+            "bus_id": bus_id,
+            "stops": stops,
+        }
+    )
+
+
+
+
+
+@staff_member_required
+@login_required
+def update_stop(request, stop_id):
+
+    if not request.user.is_superuser:
+        return HttpResponseForbidden(
+            "You are not allowed to update stops"
+        )
+
+    stop = get_object_or_404(
+        BusStop,
+        id=stop_id
+    )
+
+    cities = City.objects.filter(
+        is_active=True
+    ).order_by("name")
+
+    if request.method == "POST":
+
+        stop.bus_id = request.POST.get("bus_id")
+        stop.stop_name = request.POST.get("stop_name")
+        stop.sequence_no = request.POST.get("sequence_no")
+        stop.latitude = request.POST.get("latitude")
+        stop.longitude = request.POST.get("longitude")
+
+        stop.save()
+
+        return redirect(
+            f"/manage_stops/?bus_id={stop.bus_id}"
+        )
+
+    return render(
+        request,
+        "update_stop.html",
+        {
+            "stop": stop,
+            "cities": cities,
+        }
+    )
+
+
+
+
+
+@staff_member_required
+@login_required
+def delete_stop(request, stop_id):
+
+    if not request.user.is_superuser:
+        return HttpResponseForbidden(
+            "You are not allowed to delete stops"
+        )
+
+    stop = get_object_or_404(
+        BusStop,
+        id=stop_id
+    )
+
+    bus_id = stop.bus_id
+
+    if request.method == "POST":
+        stop.delete()
+
+        return redirect(
+            f"/manage_stops/?bus_id={bus_id}"
+        )
+
+    return HttpResponseForbidden(
+        "Invalid request"
+    )
+
+# =========================================
+# ==========================================
+# SHOW BUS STOPS BY BUS ID
+# ==========================================
+@depo_login_required
+def bus_stop_list(request):
+
+    # =====================================
+    # GET LOGGED-IN DEPOT
+    # =====================================
+
+    depo_id = request.session.get('depo_id')
+
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    # =====================================
+    # GET BUS ID
+    # =====================================
+
+    bus_id = request.GET.get(
+        "bus_id",
+        ""
+    ).strip()
+
+    stops = BusStop.objects.none()
+
+    if bus_id:
+
+        # =====================================
+        # CHECK BUS BELONGS TO THIS DEPOT
+        # =====================================
+
+        bus = Add_bus.objects.filter(
+            bus_id__iexact=bus_id,
+            depo=depo
+        ).first()
+
+        if not bus:
+
+            messages.error(
+                request,
+                f"Bus ID '{bus_id}' does not belong to your depo."
+            )
+
+            return redirect(
+                "bus_stop_list"
+            )
+
+        # =====================================
+        # GET STOPS FOR VERIFIED BUS
+        # =====================================
+
+        stops = BusStop.objects.filter(
+            bus_id__iexact=bus.bus_id
+        ).order_by(
+            "sequence_no"
+        )
+
+    return render(
+        request,
+        "bus_stop_list.html",
+        {
+            "stops": stops,
+            "bus_id": bus_id,
+        }
+    )
+
+
+
+# ==========================================
+# UPDATE BUS STOP
+# ==========================================
+@depo_login_required
+def update_bus_stop(request, stop_id):
+
+    # =====================================
+    # GET LOGGED-IN DEPOT
+    # =====================================
+
+    depo_id = request.session.get('depo_id')
+
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    # =====================================
+    # GET STOP
+    # =====================================
+
+    stop = get_object_or_404(
+        BusStop,
+        id=stop_id
+    )
+
+    # =====================================
+    # VERIFY STOP BELONGS TO THIS DEPOT
+    # =====================================
+
+    bus = Add_bus.objects.filter(
+        bus_id__iexact=stop.bus_id,
+        depo=depo
+    ).first()
+
+    if not bus:
+
+        return HttpResponseForbidden(
+            "You are not allowed to modify this bus stop."
+        )
+
+    # =====================================
+    # POST
+    # =====================================
+
+    if request.method == "POST":
+
+        new_bus_id = request.POST.get(
+            "bus_id",
+            ""
+        ).strip()
+
+        stop_name = request.POST.get(
+            "stop_name",
+            ""
+        ).strip()
+
+        latitude_value = request.POST.get(
+            "latitude",
+            ""
+        ).strip()
+
+        longitude_value = request.POST.get(
+            "longitude",
+            ""
+        ).strip()
+
+        sequence_value = request.POST.get(
+            "sequence_no",
+            ""
+        ).strip()
+
+        # =====================================
+        # REQUIRED FIELDS
+        # =====================================
+
+        if not all([
+            new_bus_id,
+            stop_name,
+            latitude_value,
+            longitude_value,
+            sequence_value
+        ]):
+
+            messages.error(
+                request,
+                "Please fill out all fields."
+            )
+
+            return render(
+                request,
+                "update_bus_stop.html",
+                {
+                    "stop": stop
+                }
+            )
+
+        # =====================================
+        # VERIFY NEW BUS BELONGS TO DEPOT
+        # =====================================
+
+        new_bus = Add_bus.objects.filter(
+            bus_id__iexact=new_bus_id,
+            depo=depo
+        ).first()
+
+        if not new_bus:
+
+            messages.error(
+                request,
+                f"Bus ID '{new_bus_id}' does not belong to your depo."
+            )
+
+            return render(
+                request,
+                "update_bus_stop.html",
+                {
+                    "stop": stop
+                }
+            )
+
+        # =====================================
+        # VALIDATE CITY
+        # =====================================
+
+        city = City.objects.filter(
+            name__iexact=stop_name,
+            is_active=True
+        ).first()
+
+        if not city:
+
+            messages.error(
+                request,
+                "Please select a valid city."
+            )
+
+            return render(
+                request,
+                "update_bus_stop.html",
+                {
+                    "stop": stop
+                }
+            )
+
+        # =====================================
+        # VALIDATE NUMBERS
+        # =====================================
+
+        try:
+
+            latitude = float(latitude_value)
+
+            longitude = float(longitude_value)
+
+            sequence_no = int(sequence_value)
+
+        except (ValueError, TypeError):
+
+            messages.error(
+                request,
+                "Please enter valid latitude, longitude and sequence number."
+            )
+
+            return render(
+                request,
+                "update_bus_stop.html",
+                {
+                    "stop": stop
+                }
+            )
+
+        # =====================================
+        # VALIDATE COORDINATES
+        # =====================================
+
+        if not -90 <= latitude <= 90:
+
+            messages.error(
+                request,
+                "Invalid latitude."
+            )
+
+            return render(
+                request,
+                "update_bus_stop.html",
+                {
+                    "stop": stop
+                }
+            )
+
+        if not -180 <= longitude <= 180:
+
+            messages.error(
+                request,
+                "Invalid longitude."
+            )
+
+            return render(
+                request,
+                "update_bus_stop.html",
+                {
+                    "stop": stop
+                }
+            )
+
+        if sequence_no < 1:
+
+            messages.error(
+                request,
+                "Sequence number must be greater than 0."
+            )
+
+            return render(
+                request,
+                "update_bus_stop.html",
+                {
+                    "stop": stop
+                }
+            )
+
+        # =====================================
+        # UPDATE STOP
+        # =====================================
+
+        stop.bus_id = new_bus.bus_id
+        stop.stop_name = city.name
+        stop.latitude = latitude
+        stop.longitude = longitude
+        stop.sequence_no = sequence_no
+
+        stop.save()
+
+        messages.success(
+            request,
+            "Bus stop updated successfully."
+        )
+
+        return redirect(
+            f"/bus-stops/?bus_id={new_bus.bus_id}"
+        )
+
+    # =====================================
+    # GET
+    # =====================================
+
+    return render(
+        request,
+        "update_bus_stop.html",
+        {
+            "stop": stop
+        }
+    )
+
+
+# ==========================================
+# DELETE BUS STOP
+# ==========================================
+@depo_login_required
+def delete_bus_stop(request, stop_id):
+
+    # =====================================
+    # GET LOGGED-IN DEPOT
+    # =====================================
+
+    depo_id = request.session.get('depo_id')
+
+    depo = get_object_or_404(
+        Depo,
+        id=depo_id
+    )
+
+    # =====================================
+    # GET STOP
+    # =====================================
+
+    stop = get_object_or_404(
+        BusStop,
+        id=stop_id
+    )
+
+    bus_id = stop.bus_id
+
+    # =====================================
+    # VERIFY STOP BELONGS TO THIS DEPOT
+    # =====================================
+
+    bus = Add_bus.objects.filter(
+        bus_id__iexact=bus_id,
+        depo=depo
+    ).first()
+
+    if not bus:
+
+        return HttpResponseForbidden(
+            "You are not allowed to delete this bus stop."
+        )
+
+    # =====================================
+    # ONLY DELETE USING POST
+    # =====================================
+
+    if request.method != "POST":
+
+        return HttpResponseForbidden(
+            "Invalid request."
+        )
+
+    # =====================================
+    # DELETE
+    # =====================================
+
+    stop.delete()
+
+    messages.success(
+        request,
+        "Bus stop deleted successfully."
+    )
+
+    return redirect(
+        f"/bus-stops/?bus_id={bus_id}"
+    )
+
+
+
+
+# =======================================
+# =======================================
+
+

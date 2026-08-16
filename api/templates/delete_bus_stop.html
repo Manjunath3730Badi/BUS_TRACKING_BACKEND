@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+    <title>Delete Bus Stop</title>
+
+    <style>
+
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f6fa;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button,
+        .add-btn,
+        .edit-btn,
+        .delete-btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+        }
+
+        .add-btn {
+            background: #28a745;
+            color: white;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+
+        .edit-btn {
+            background: #ffc107;
+            color: black;
+        }
+
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        th {
+            background: #343a40;
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .actions {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+        }
+
+        .message {
+            padding: 10px;
+            margin-bottom: 15px;
+            background: #d4edda;
+            color: #155724;
+            border-radius: 5px;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<h2>Delete Bus Stop</h2>
+
+<p>
+    Are you sure you want to delete:
+</p>
+
+<strong>
+    {{ stop.stop_name }}
+</strong>
+
+<p>
+    Bus ID: {{ stop.bus_id }}
+</p>
+
+
+<form method="POST">
+
+    {% csrf_token %}
+
+    <button type="submit">
+        Yes, Delete
+    </button>
+
+</form>
+
+<br>
+
+<a href="{% url 'bus_stop_list' %}?bus_id={{ stop.bus_id }}">
+    Cancel
+</a>
+
+</body>
+
+</html>

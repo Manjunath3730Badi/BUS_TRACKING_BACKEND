@@ -47,6 +47,18 @@
             transition: 0.3s;
         }
 
+
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cccccc;
+            border-radius: 8px;
+            font-size: 15px;
+            box-sizing: border-box;
+            margin-bottom: 18px;
+            transition: 0.3s;
+        }
+
         input:focus {
             border-color: #2a5298;
             outline: none;
@@ -83,6 +95,50 @@
                 padding: 25px;
             }
         }
+.form-group {
+    position: relative;
+    margin-bottom: 18px;
+
+}
+
+.city-results {
+    position: absolute;
+    top: calc(100% - 18px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 70%;
+
+    background: white;
+    border: 1px solid #cccccc;
+    border-radius: 0 0 8px 8px;
+
+    max-height: 180px;
+    overflow-y: auto;
+
+    z-index: 9999;
+    box-sizing: border-box;
+
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+
+.city-option {
+    padding: 10px 12px;
+    cursor: pointer;
+    font-size: 15px;
+    color: #333;
+    background: white;
+
+    border-bottom: 1px solid #eeeeee;
+}
+
+.city-option:last-child {
+    border-bottom: none;
+}
+
+.city-option:hover {
+    background: #f0f4f8;
+    color: #1e3c72;
+}
     </style>
 </head>
 
@@ -90,16 +146,31 @@
 
     <div class="container">
 
+         {% for message in messages %}
+        <div class="message">
+            {{ message }}
+        </div>
+        {% endfor %}
+
         <div class="icon">🚌</div>
 
         <h2>Add Bus Stop</h2>
 
         <form method="POST">
             {% csrf_token %}
-
+            <div class="form-group">
             <label>Stop Name</label>
-            <input type="text" name="stop_name" placeholder="Enter stop name" required>
+             <input
+            type="text"
+            id="stop_search"
+            name="stop_name"
+             placeholder="Type city name"
+             autocomplete="off"
+             required
+             >
 
+            <div id="stop_results" class="city-results"></div>
+            </div>
             <label>Bus ID</label>
             <input type="text" name="bus_id" placeholder="Enter bus ID" required>
 
@@ -120,6 +191,47 @@
         </form>
 
     </div>
+<script>
+const cities = [
+    {% for city in cities %}
+        "{{ city.name|escapejs }}",
+    {% endfor %}
+];
 
+console.log("Cities:", cities);
+
+const searchInput = document.getElementById("stop_search");
+const results = document.getElementById("stop_results");
+
+searchInput.addEventListener("input", function () {
+
+    const value = this.value.trim().toLowerCase();
+
+    results.innerHTML = "";
+
+    if (value === "") {
+        return;
+    }
+
+    const matchedCities = cities.filter(city =>
+        city.toLowerCase().startsWith(value)
+    );
+
+    matchedCities.forEach(city => {
+
+        const option = document.createElement("div");
+
+        option.className = "city-option";
+        option.textContent = city;
+
+        option.addEventListener("click", function () {
+            searchInput.value = city;
+            results.innerHTML = "";
+        });
+
+        results.appendChild(option);
+    });
+});
+</script>
 </body>
 </html>

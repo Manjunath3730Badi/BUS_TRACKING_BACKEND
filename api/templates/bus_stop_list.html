@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/html">
+<head>
+
+    <title>Bus Stops</title>
+
+    <style>
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f6fa;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button,
+        .add-btn,
+        .edit-btn,
+        .delete-btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+        }
+
+        .add-btn {
+            background: #28a745;
+            color: white;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+
+        .edit-btn {
+            background: #ffc107;
+            color: black;
+        }
+
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        th {
+            background: #343a40;
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .actions {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+        }
+
+        .message {
+            padding: 10px;
+            margin-bottom: 15px;
+            background: #d4edda;
+            color: #155724;
+            border-radius: 5px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Bus Stop Management</h2>
+
+    {% for message in messages %}
+        <div class="message">
+            {{ message }}
+        </div>
+    {% endfor %}
+
+
+    <!-- SEARCH BUS -->
+
+    <form method="GET" class="search-box">
+
+        <input
+            type="text"
+            name="bus_id"
+            placeholder="Enter Bus ID"
+            value="{{ bus_id }}"
+            required
+        >
+
+        <button type="submit">
+            Search
+        </button>
+
+    </form>
+
+
+    {% if bus_id %}
+
+        <h3>
+            Stops for Bus: {{ bus_id }}
+        </h3>
+
+
+
+
+        {% if stops %}
+
+            <table>
+
+                <thead>
+
+                    <tr>
+                        <th>Sequence</th>
+                        <th>Bus ID</th>
+                        <th>Stop Name</th>
+                        <th>Latitude</th>
+                        <th>Longitude</th>
+                        <th>Actions</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for stop in stops %}
+
+                    <tr>
+
+                        <td>
+                            {{ stop.sequence_no }}
+                        </td>
+
+                        <td>
+                            {{ stop.bus_id }}
+                        </td>
+
+                        <td>
+                            {{ stop.stop_name }}
+                        </td>
+
+                        <td>
+                            {{ stop.latitude }}
+                        </td>
+
+                        <td>
+                            {{ stop.longitude }}
+                        </td>
+
+                        <td>
+
+                            <div class="actions">
+
+                                <a
+                                    href="{% url 'update_bus_stop' stop.id %}"
+                                    class="edit-btn"
+                                >
+                                    Edit
+                                </a>
+
+                                <form method="POST" action="{% url 'delete_bus_stop' stop.id %}">
+                                    {% csrf_token %}
+                                  <button
+                                      type="submit"
+                                      class="delete-btn">
+                                    Delete
+                                  </button>
+                                </form>
+
+
+
+                            </div>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        {% else %}
+
+            <p>
+                No stops found for bus
+                <strong>{{ bus_id }}</strong>.
+            </p>
+
+        {% endif %}
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>

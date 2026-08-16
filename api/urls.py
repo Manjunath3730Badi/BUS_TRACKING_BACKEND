@@ -39,7 +39,18 @@ urlpatterns = [
     path('privacy_policy/', views.privacy_policy,name='privacy_policy'),
     path('terms/', views.terms, name='terms'),
     path('about/',views.about,name='about'),
-    path('get_live_location/<str:bus_id>/',views.get_live_location,name="get_live_location"),
+    path('get_live_location/<str:trip_id>/',views.get_live_location,name="get_live_location"),
+    path("city_management/",views.city_management,name="city_management"),
+    path("add_city/",views.add_city,name="add_city"),
+    path("update_city/<int:city_id>/",views.update_city,name="update_city"),
+    path("delete_city/<int:city_id>/",views.delete_city,name="delete_city"),
+    path("manage_stops/", views.manage_stops, name="manage_stops"),
+    path("update_stop/<int:stop_id>/", views.update_stop, name="update_stop"),
+    path("delete_stop/<int:stop_id>/", views.delete_stop, name="delete_stop"),
+    path("bus-stops/update/<int:stop_id>/",views.update_bus_stop,name="update_bus_stop"),
+    path("bus-stops/delete/<int:stop_id>/",views.delete_bus_stop,name="delete_bus_stop"),
+    path("bus-stops/",views.bus_stop_list,name="bus_stop_list"),
+
 
 
 
@@ -53,6 +64,8 @@ urlpatterns = [
     path('api/all-locations/', views.all_locations),
     path('api/check-active-trip/', views.check_active_trip),
     path('api/end_trip_api/', views.end_trip_api),
+    path('assign-bus/<int:bus_id>/', views.assign_bus,name='assign_bus'),
+    path('complete-bus/<int:bus_id>/', views.complete_bus,name='complete_bus'),
 
 
 

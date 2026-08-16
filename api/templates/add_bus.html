@@ -46,7 +46,8 @@
     }
 
     .form-group {
-        margin-bottom: 1.2rem;
+        position: relative;
+       margin-bottom: 25px;
     }
 
     label {
@@ -59,15 +60,109 @@
         letter-spacing: 0.5px;
     }
 
+
+
+
     input {
-        width: 100%;
-        padding: 12px 15px;
+         width: 100%;
+         padding:12px 15px;
         border: 2px solid #e1e1e1;
         border-radius: 8px;
         box-sizing: border-box;
         transition: all 0.3s ease;
         background: #fdfdfd;
     }
+
+
+
+    .city-field {
+       position: relative;
+       margin-bottom: 25px;
+    }
+
+
+    .city-field input[type="text"] {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 14px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        font-size: 16px;
+    }
+
+
+    /* Search result box */
+
+    .city-results {
+        position: absolute;
+
+        left: 0;
+        right: 0;
+
+        top: 100%;
+
+        background: white;
+
+        border: 1px solid #ddd;
+
+        border-radius: 0 0 8px 8px;
+
+        max-height: 200px;
+
+        overflow-y: auto;
+
+        display: none;
+
+        z-index: 1000;
+    }
+
+
+    /* Individual city */
+
+    .city-option {
+        padding: 12px;
+
+        cursor: pointer;
+
+        font-size: 16px;
+    }
+
+
+    .city-option:hover {
+        background: #f1f1f1;
+    }
+
+
+    /* Selected VIA city */
+
+    .selected-city {
+        display: inline-flex;
+
+        align-items: center;
+
+        gap: 8px;
+
+        background: #e8f0fe;
+
+        padding: 7px 10px;
+
+        margin-top: 8px;
+
+        margin-right: 5px;
+
+        border-radius: 20px;
+
+        font-size: 14px;
+    }
+
+
+    .remove-city {
+        cursor: pointer;
+
+        font-weight: bold;
+    }
+
+
 
     input:focus {
         outline: none;
@@ -131,18 +226,112 @@
         </div>
 
         <div class="form-group">
-            <label for="starting_from">Starting From</label>
-            <input type="text" id="starting_from" name="starting_from" placeholder="Source City" required>
+           <label>Starting From</label>
+
+
+ <input
+        type="text"
+        id="starting_from_search"
+        placeholder="Type city name"
+        autocomplete="off"
+    >
+
+    <input
+        type="hidden"
+        name="starting_from"
+        id="starting_from_value"
+    >
+
+    <div
+        id="starting_from_results"
+        class="city-results"
+    >
+
+        {% for city in cities %}
+
+            <div
+                class="city-option"
+                data-id="{{ city.id }}"
+                data-name="{{ city.name }}"
+            >
+                {{ city.name }}
+            </div>
+
+        {% endfor %}
+
+    </div>
+
         </div>
 
         <div class="form-group">
-            <label for="stop_to">Stop To</label>
-            <input type="text" id="stop_to" name="stop_to" placeholder="Destination City" required>
+             <label>Stop to</label>
+
+            <input
+        type="text"
+        id="stop_to_search"
+        placeholder="Type city name"
+        autocomplete="off"
+    >
+
+    <input
+        type="hidden"
+        name="stop_to"
+        id="stop_to_value"
+    >
+
+    <div
+        id="stop_to_results"
+        class="city-results"
+    >
+
+        {% for city in cities %}
+
+            <div
+                class="city-option"
+                data-id="{{ city.id }}"
+                data-name="{{ city.name }}"
+            >
+                {{ city.name }}
+            </div>
+
+        {% endfor %}
+
+    </div>
         </div>
 
         <div class="form-group">
-            <label for="via_to">Via To</label>
-            <input type="text" id="via_to" name="via_to" placeholder="Connecting Cities" required>
+             <label>Via To</label>
+
+             <input
+        type="text"
+        id="via_search"
+        placeholder="Type city name"
+        autocomplete="off"
+    >
+
+    <div
+        id="via_results"
+        class="city-results"
+    >
+
+        {% for city in cities %}
+
+            <div
+                class="city-option"
+                data-id="{{ city.id }}"
+                data-name="{{ city.name }}"
+            >
+                {{ city.name }}
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+
+    <!-- Selected cities -->
+
+    <div id="selected_via_cities"></div>
         </div>
 
         <div class="form-group">
@@ -153,6 +342,377 @@
         <button type="submit" class="btn-add">Add Bus</button>
     </form>
 </div>
+
+<script>
+
+/* =====================================================
+   STARTING FROM
+===================================================== */
+
+const startingSearch =
+    document.getElementById("starting_from_search");
+
+const startingValue =
+    document.getElementById("starting_from_value");
+
+const startingResults =
+    document.getElementById("starting_from_results");
+
+
+startingSearch.addEventListener("input", function () {
+
+    const searchText =
+        this.value.trim().toLowerCase();
+
+    let found = false;
+
+
+    if (searchText === "") {
+
+        startingResults.style.display = "none";
+
+        return;
+    }
+
+
+    const options =
+        startingResults.querySelectorAll(".city-option");
+
+
+    options.forEach(function (option) {
+
+        const cityName =
+            option.dataset.name.toLowerCase();
+
+
+        if (cityName.startsWith(searchText)) {
+
+            option.style.display = "block";
+
+            found = true;
+
+        } else {
+
+            option.style.display = "none";
+
+        }
+
+    });
+
+
+    startingResults.style.display =
+        found ? "block" : "none";
+
+});
+
+
+startingResults.addEventListener(
+    "click",
+    function (event) {
+
+        const option =
+            event.target.closest(".city-option");
+
+        if (!option) {
+            return;
+        }
+
+
+        startingSearch.value =
+            option.dataset.name;
+
+        startingValue.value =
+            option.dataset.name;
+
+
+        startingResults.style.display = "none";
+    }
+);
+
+
+
+/* =====================================================
+   STOP TO
+===================================================== */
+
+const stopSearch =
+    document.getElementById("stop_to_search");
+
+const stopValue =
+    document.getElementById("stop_to_value");
+
+const stopResults =
+    document.getElementById("stop_to_results");
+
+
+stopSearch.addEventListener("input", function () {
+
+    const searchText =
+        this.value.trim().toLowerCase();
+
+    let found = false;
+
+
+    if (searchText === "") {
+
+        stopResults.style.display = "none";
+
+        return;
+    }
+
+
+    const options =
+        stopResults.querySelectorAll(".city-option");
+
+
+    options.forEach(function (option) {
+
+        const cityName =
+            option.dataset.name.toLowerCase();
+
+
+        if (cityName.startsWith(searchText)) {
+
+            option.style.display = "block";
+
+            found = true;
+
+        } else {
+
+            option.style.display = "none";
+
+        }
+
+    });
+
+
+    stopResults.style.display =
+        found ? "block" : "none";
+
+});
+
+
+stopResults.addEventListener(
+    "click",
+    function (event) {
+
+        const option =
+            event.target.closest(".city-option");
+
+        if (!option) {
+            return;
+        }
+
+
+        stopSearch.value =
+            option.dataset.name;
+
+        stopValue.value =
+            option.dataset.name;
+
+
+        stopResults.style.display = "none";
+    }
+);
+
+
+
+/* =====================================================
+   VIA TO - MULTIPLE CITIES
+===================================================== */
+
+const viaSearch =
+    document.getElementById("via_search");
+
+const viaResults =
+    document.getElementById("via_results");
+
+const selectedVia =
+    document.getElementById("selected_via_cities");
+
+
+/*
+   Store selected city IDs
+*/
+
+let selectedViaCities = [];
+
+
+
+viaSearch.addEventListener("input", function () {
+
+    const searchText =
+        this.value.trim().toLowerCase();
+
+    let found = false;
+
+
+    if (searchText === "") {
+
+        viaResults.style.display = "none";
+
+        return;
+    }
+
+
+    const options =
+        viaResults.querySelectorAll(".city-option");
+
+
+    options.forEach(function (option) {
+
+        const cityId =
+            option.dataset.id;
+
+        const cityName =
+            option.dataset.name.toLowerCase();
+
+
+        /*
+           Don't show already selected cities
+        */
+
+        if (
+            cityName.startsWith(searchText) &&
+            !selectedViaCities.includes(cityId)
+        ) {
+
+            option.style.display = "block";
+
+            found = true;
+
+        } else {
+
+            option.style.display = "none";
+
+        }
+
+    });
+
+
+    viaResults.style.display =
+        found ? "block" : "none";
+
+});
+
+
+
+/*
+   Select VIA city
+*/
+
+viaResults.addEventListener(
+    "click",
+    function (event) {
+
+        const option =
+            event.target.closest(".city-option");
+
+        if (!option) {
+            return;
+        }
+
+
+        const cityId =
+            option.dataset.id;
+
+        const cityName =
+            option.dataset.name;
+
+
+        /*
+           Prevent duplicate
+        */
+
+        if (
+            selectedViaCities.includes(cityId)
+        ) {
+            return;
+        }
+
+
+        selectedViaCities.push(cityId);
+
+
+        /*
+           Create selected city tag
+        */
+
+        const tag =
+            document.createElement("span");
+
+        tag.className = "selected-city";
+
+
+        tag.innerHTML = `
+
+            ${cityName}
+
+            <span
+                class="remove-city"
+                data-id="${cityId}"
+            >
+                ×
+            </span>
+
+            <input
+                type="hidden"
+                name="via_to"
+                value="${cityId}"
+            >
+
+        `;
+
+
+        selectedVia.appendChild(tag);
+
+
+        /*
+           Clear search box
+        */
+
+        viaSearch.value = "";
+
+        viaResults.style.display = "none";
+
+    }
+);
+
+
+
+/*
+   Remove VIA city
+*/
+
+selectedVia.addEventListener(
+    "click",
+    function (event) {
+
+        if (
+            !event.target.classList.contains(
+                "remove-city"
+            )
+        ) {
+            return;
+        }
+
+
+        const cityId =
+            event.target.dataset.id;
+
+
+        selectedViaCities =
+            selectedViaCities.filter(
+                id => id !== cityId
+            );
+
+
+        event.target.parentElement.remove();
+
+    }
+);
+
+</script>
 
 </body>
 </html>

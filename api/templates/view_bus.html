@@ -133,16 +133,29 @@
 
             <p><span class="label" >Bus ID:</span> {{ bus.bus_id }}</p>
             <p><span class="label" >Starting From:</span> {{ bus.starting_from }}</p>
-            <p><span class="label">Via:</span> {{ bus.via_to }}</p>
+            <p>
+               <span class="label">Via:</span>
+                  {% for city in bus.via_to.all %}
+                     {{ city.name }}{% if not forloop.last %}, {% endif %}
+                      {% empty %}
+                       No via cities
+                  {% endfor %}
+            </p>
             <p><span class="label">Destination:</span> {{ bus.stop_to }}</p>
             <p><span class="label">Departure Time:</span> {{ bus.depature_time }}</p>
+            <p><span class="label"> depo: </span>{{ bus.depo }}</p>
 
-
+               <!-- <form method="POST">
                      <a href="{% url 'delete_bus' bus.id %}">
 
                          {% csrf_token %}
                          <button type="button">Delete</button>
-                     </a>
+                     </a> -->
+              <form method="POST" action="{% url 'delete_bus' bus.id %}">
+                    {% csrf_token %}
+                    <button type="submit">Delete</button>
+
+
 
 
                       <a href="{% url 'update_bus' bus.id %}">
@@ -150,6 +163,7 @@
                           {% csrf_token %}
                           <button type="button">Update</button>
                       </a>
+                </form>
 
 
         </div>

@@ -153,10 +153,14 @@
     <nav class="sidebar">
         <h2><i class="fas fa-bus"></i> <span>Admin Panel</span></h2>
         <ul class="nav-links">
-            <li><a href="#" class="active"><i class="fas fa-th-large"></i> <span>Dashboard</span></a></li>
-            <li style="margin-top: auto;"><a href="#"><i class="fas fa-plus-circle"></i><a href="{% url 'add_stop' %}"><span> Add stop </span></a></a></li>
-            <li><a href="#"><i class="fas fa-list"></i> <span>View All Buses</span></a></li>
-            <li><a href="#"><i class="fas fa-edit"></i> <span> Update Bus </span></a></li>
+            {% csrf_token %}
+            <li><a href="" class="active"><i class="fas fa-th-large"></i> <span>Dashboard</span></a></li>
+            {% csrf_token %}
+            <li style="margin-top: auto;"><a href="#"><i class="fas fa-plus-circle"></i>><span> Add stop </span></a></li>
+            {% csrf_token %}
+            <li style="margin-top: auto;"><a href="#"><i class="fas fa-list"></i> <a href="{% url 'city_management' %}"><span>View All city</span></a></a></li>
+            <li><a href=""><i class="fas fa-edit"></i> <span> Update Bus Stop </span></a></li>
+            {% csrf_token %}
             <li style="margin-top: auto;"><a href="#"><i class="fas fa-sign-out-alt"></i><a href="{% url 'admin_logout' %}"><span>Logout</span></a></a></li>
         </ul>
     </nav>
@@ -172,6 +176,7 @@
                 <i class="fas fa-plus-square"></i>
                 <h3>Reset Driver Password</h3>
                 <p>Register a new vehicle into the system, set plate numbers and capacity.</p>
+                {% csrf_token %}
                 <span class="badge"><a href="{% url 'reset_driver_password' %}"> Reset Driver Password </a></span>
             </div>
 
@@ -179,6 +184,7 @@
                 <i class="fas fa-eye"></i>
                 <h3>Reset Depo Password</h3>
                 <p>Monitor all active and inactive buses in real-time. Check route statuses.</p>
+                {% csrf_token %}
                 <span class="badge" style="background: #e0f2fe; color: #0369a1;"><a href="{% url 'reset_depo_password' %}"> Reset Depo Password </a></span>
             </div>
 
@@ -186,6 +192,7 @@
                 <i class="fas fa-sync-alt"></i>
                 <h3>create password for bus_id</h3>
                 <p>Modify route details, driver assignments, or maintenance schedules.</p>
+                {% csrf_token %}
                 <span class="badge" style="background: #fef3c7; color: #92400e;"><a href="{% url 'create_driver'  %}"> Create driver password </a></span>
             </div>
 
@@ -194,6 +201,7 @@
                 <i class="fas fa-bus"></i>
                 <h3>create depo password</h3>
                 <p>Monitor all active and inactive buses in real-time. Check route statuses.</p>
+                 {% csrf_token %}
               <span class="badge" style="background: #e0f2fe; color: #0369a1;"><a href="{% url 'create_depo' %}">create Depo Password</a></span>
             </div>
         </section>
